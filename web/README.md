@@ -28,10 +28,12 @@ Workers & Pages → Create → Pages → Connect to Git → the trackflow reposi
 
 | Setting | Value |
 | --- | --- |
-| Production branch | the branch to publish |
+| Production branch | `app-v1` |
 | Root directory | `web` |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
+
+**Publishing:** Cloudflare builds and publishes the `app-v1` branch automatically. Work happens on a separate branch and is copied into `app-v1` only once it is tested, so unfinished changes never reach users.
 
 `public/_redirects` sends every path to the app, so links like `/documents/…` open directly. Add the custom domain `app.jadahalkhozama.com` in the Pages project and create the CNAME record it shows at the domain's DNS provider (Squarespace).
 
