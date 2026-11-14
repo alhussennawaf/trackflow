@@ -61,7 +61,6 @@ export function SignIn() {
         <div className="signin-pitch">
           <h1>JAK - flowTracker</h1>
           <p>Submittals, inspection requests, RFIs, NCRs and invoices for every JAK project, numbered and tracked in one place.</p>
-          <p className="signin-ref mono">SKY-SUB-SCC-CV-EX-GL-001-0</p>
         </div>
       </section>
 

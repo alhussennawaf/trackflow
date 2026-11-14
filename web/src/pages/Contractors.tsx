@@ -177,7 +177,7 @@ function CompanyForm({ company, onClose }: { company?: Company; onClose: () => v
       </>
     }>
       <div className="grid2">
-        <Field label="Code" hint="2–6 capital letters or digits, used in reference numbers, e.g. SCC. Can't be changed once used.">
+        <Field label="Code" hint="2–6 capital letters or digits, used in reference numbers, e.g. ABC. Can't be changed once used.">
           <input id="company-code" value={f.code} maxLength={6} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })} />
         </Field>
         <Field label="Type">

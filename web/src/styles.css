@@ -283,7 +283,6 @@ a.stat:hover { border-color: var(--line-strong); text-decoration: none; }
 .signin-pitch { display: grid; gap: 14px; max-width: 520px; }
 .signin-pitch h1 { font-size: clamp(2rem, 4vw, 2.8rem); color: #fff; }
 .signin-pitch p { color: #b8c6dd; font-size: 1.05rem; }
-.signin-ref { color: #edb25a !important; font-size: 0.95rem !important; letter-spacing: 0.02em; }
 .signin-panel { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 32px 20px; gap: 16px; }
 .signin-card { width: min(420px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; display: grid; gap: 16px; box-shadow: var(--shadow); }
 .signin-card form { display: grid; gap: 14px; }
@@ -310,7 +309,7 @@ a.stat:hover { border-color: var(--line-strong); text-decoration: none; }
   .content { padding: 18px 16px 56px; }
   .signin { grid-template-columns: 1fr; }
   .signin-brand { padding: 28px 20px; gap: 18px; }
-  .signin-pitch p:not(.signin-ref) { display: none; }
+  .signin-pitch p { display: none; }
   .folders { grid-template-columns: 1fr; }
   .folder-list { display: flex; overflow-x: auto; }
   .folder-list button { white-space: nowrap; gap: 8px; }

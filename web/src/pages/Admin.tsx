@@ -49,7 +49,7 @@ function Projects() {
             </tbody>
           </table>
         </div>
-      ) : <Empty title="No projects yet">Create the first project. Its code (e.g. SKY) starts every reference number.</Empty>}
+      ) : <Empty title="No projects yet">Create the first project. Its code (e.g. PRJ) starts every reference number.</Empty>}
       {edit && <ProjectForm project={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
     </section>
   );
@@ -88,7 +88,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
       </>
     }>
       <div className="grid2">
-        <Field label="Code" hint="2–6 capital letters or digits, e.g. SKY. Starts every reference number.">
+        <Field label="Code" hint="2–6 capital letters or digits, e.g. PRJ. Starts every reference number.">
           <input id="project-code" value={f.code} maxLength={6} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })} />
         </Field>
         <Field label="Status">
