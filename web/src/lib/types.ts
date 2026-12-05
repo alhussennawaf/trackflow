@@ -134,7 +134,12 @@ export type FileRow = {
   folder: string;
   uploaded_by: string;
   created_at: string;
+  store: 'supabase' | 'sharepoint';
+  sp_item_id: string | null; // null while a SharePoint upload is unfinished
+  sp_web_url: string | null;
 };
+
+export type OrgSettings = { id: 'org'; file_store: 'supabase' | 'sharepoint' };
 
 export type Task = {
   id: string;

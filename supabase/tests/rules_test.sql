@@ -323,5 +323,28 @@ select test.act_as(:'pm');
 select test.fails($$insert into public.trades (code, name) values ('XX', 'Not allowed')$$, 'only admins can add trades');
 reset role;
 
+-- ------------------------------------------------------------------ SharePoint file locations
+select test.ok((select store from public.files where id = :'f3') = 'supabase', 'files stay in Supabase storage until SharePoint is switched on');
+select test.ok(public.sp_file_folder(:'f3') = array['SKY', '01 Project files', 'Drawings'], 'project files go to <project>/01 Project files/<folder>');
+select test.ok(public.sp_file_folder(:'f1') = array['SKY', '02 Contractors', 'SCC - Shatibah Contracting Company', 'Incoming', 'SUB', 'Draft ' || left(:'d4', 8)],
+               'a draft''s attachments go to a Draft folder under the company and type');
+select test.ok((public.sp_document_folder(:'q4'))[4:6] = array['Outgoing', 'RFI', 'SKY-RFI-SCC-CV-EX-GL-002-0'], 'documents JAK sent are Outgoing, filed under their number');
+select test.ok((public.sp_document_folder(:'d1r1'))[4:6] = array['Incoming', 'SUB', 'SKY-SUB-SCC-CV-EX-GL-001-1'], 'company documents are Incoming, each revision in its own folder');
+select test.ok(public.sp_name(' a/b:c*?. ') = 'a-b-c-', 'names are made safe for SharePoint');
+select test.act_as(:'ali');
+select test.fails(format('select public.sp_file_folder(%L)', :'f3'), 'the app cannot call the SharePoint helpers directly');
+reset role;
+update public.org_settings set file_store = 'sharepoint';
+select test.act_as(:'pm');
+insert into public.files (project_id, name, folder, store, sp_item_id) values (:'sky', 'Site plan.dwg', 'Drawings', 'supabase', 'forged-item')
+  returning store as f5_store, sp_item_id is null as f5_clean \gset
+reset role;
+select test.ok(:'f5_store' = 'sharepoint' and :'f5_clean'::boolean, 'once switched on, new files go to SharePoint and the app cannot claim an item');
+select test.act_as(:'pm');
+update public.files set sp_item_id = 'x', store = 'supabase' where name = 'Site plan.dwg';
+reset role;
+select test.ok((select sp_item_id is null and store = 'sharepoint' from public.files where name = 'Site plan.dwg'), 'nobody can change a file record after upload');
+update public.org_settings set file_store = 'supabase';
+
 \echo
 \echo 'All backend rule tests passed.'

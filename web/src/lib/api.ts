@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { must, supabase } from './supabase';
 import type {
-  Comment, Company, Doc, DocType, FileRow, Invitation, Level, Member, Notice, Profile, Project, Revisable, Risk,
+  Comment, Company, Doc, DocType, FileRow, Invitation, Level, Member, Notice, OrgSettings, Profile, Project, Revisable, Risk,
   SubTrade, Task, Trade, Transition,
 } from './types';
 
@@ -109,7 +109,29 @@ export function useFiles(filter: { documentId?: string; projectId?: string; comp
   });
 }
 
-// Create the file record first (the database decides the storage path and checks permission), then upload.
+export function useOrgSettings() {
+  return useQuery({
+    queryKey: ['org-settings'],
+    staleTime: 60_000,
+    queryFn: async () => must(await supabase.from('org_settings').select('*').eq('id', 'org').single()) as OrgSettings,
+  });
+}
+
+// Calls the "sharepoint" Edge Function, which checks access and talks to SharePoint (see supabase/functions/sharepoint).
+export async function sharepoint<T = { ok: true }>(action: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('sharepoint', { body: { action, ...args } });
+  if (error) {
+    // show the function's own message rather than "non-2xx status code"
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? error.message);
+  }
+  return data as T;
+}
+
+export const MAX_SUPABASE_FILE = 50 * 1024 * 1024;
+export const MAX_SHAREPOINT_FILE = 2 * 1024 * 1024 * 1024;
+
+// Create the file record first (the database decides where it is stored and checks permission), then upload.
 export async function uploadFile(
   file: File,
   owner: { document_id?: string; project_id?: string; company_id?: string; visibility?: FileRow['visibility']; shared_company_id?: string | null; folder?: string },
@@ -121,23 +143,74 @@ export async function uploadFile(
       .select()
       .single(),
   ) as FileRow;
-  const up = await supabase.storage.from('files').upload(row.storage_path, file, { contentType: file.type || undefined, upsert: false });
-  if (up.error) {
+  try {
+    const max = row.store === 'sharepoint' ? MAX_SHAREPOINT_FILE : MAX_SUPABASE_FILE;
+    if (file.size > max) throw new Error(`${file.name} is larger than ${max / 1024 / 1024} MB.`);
+    if (row.store === 'sharepoint') await uploadToSharePoint(row, file);
+    else {
+      const up = await supabase.storage.from('files').upload(row.storage_path, file, { contentType: file.type || undefined, upsert: false });
+      if (up.error) throw up.error;
+    }
+  } catch (e) {
     await supabase.from('files').delete().eq('id', row.id);
-    throw up.error;
+    throw e;
   }
   return row;
 }
 
+// The browser sends the file straight to SharePoint in 5 MB pieces through a one-time upload link.
+async function uploadToSharePoint(row: FileRow, file: File) {
+  const { uploadUrl, chunkSize } = await sharepoint<{ uploadUrl: string; chunkSize: number }>('upload', { file_id: row.id });
+  let item: { id?: string } = {};
+  for (let start = 0; start < file.size || start === 0; start += chunkSize) {
+    const end = Math.min(start + chunkSize, file.size);
+    const res = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Range': `bytes ${start}-${Math.max(end - 1, 0)}/${file.size}` },
+      body: file.slice(start, end),
+    });
+    if (!res.ok) {
+      await fetch(uploadUrl, { method: 'DELETE' }).catch(() => undefined);
+      throw new Error(`Upload to SharePoint failed (${res.status}).`);
+    }
+    if (res.status === 200 || res.status === 201) item = await res.json();
+    if (end >= file.size) break;
+  }
+  if (!item.id) throw new Error('SharePoint did not confirm the upload.');
+  await sharepoint('complete', { file_id: row.id, item_id: item.id });
+}
+
 export async function openFile(f: FileRow) {
-  const { data, error } = await supabase.storage.from('files').createSignedUrl(f.storage_path, 120, { download: f.name });
-  if (error) throw error;
-  window.open(data.signedUrl, '_blank', 'noopener');
+  // open the tab first: browsers block pop-ups opened after waiting for the server
+  const tab = window.open('', '_blank');
+  try {
+    let url: string;
+    if (f.store === 'sharepoint') url = (await sharepoint<{ url: string }>('open', { file_id: f.id })).url;
+    else {
+      const { data, error } = await supabase.storage.from('files').createSignedUrl(f.storage_path, 120, { download: f.name });
+      if (error) throw error;
+      url = data.signedUrl;
+    }
+    if (tab) { tab.opener = null; tab.location.href = url; } else window.location.href = url;
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
 }
 
 export async function deleteFile(f: FileRow) {
+  if (f.store === 'sharepoint') {
+    await sharepoint('delete', { file_id: f.id });
+    return;
+  }
   await supabase.storage.from('files').remove([f.storage_path]);
   must(await supabase.from('files').delete().eq('id', f.id));
+}
+
+// After a draft is submitted, its SharePoint folder "Draft …" is renamed to the new reference number.
+export async function fileDocumentInSharePoint(docId: string) {
+  const { count } = await supabase.from('files').select('id', { count: 'exact', head: true }).eq('document_id', docId).eq('store', 'sharepoint');
+  if (count) await sharepoint('file-document', { document_id: docId }).catch(() => undefined); // the files stay reachable either way
 }
 
 // ------------------------------------------------------------------ tasks, risks, notices, invitations
@@ -192,7 +265,11 @@ export function useAction<A, R>(fn: (a: A) => Promise<R>, refresh: string[][]) {
 }
 
 export const rpc = {
-  submit: async (id: string) => must(await supabase.rpc('submit_document', { p_id: id })) as Doc,
+  submit: async (id: string) => {
+    const d = must(await supabase.rpc('submit_document', { p_id: id })) as Doc;
+    await fileDocumentInSharePoint(id);
+    return d;
+  },
   act: async (a: { id: string; to: string; reply: string }) =>
     must(await supabase.rpc('act_on_document', { p_id: a.id, p_to: a.to, p_reply: a.reply })) as Doc,
   assign: async (a: { id: string; reviewer: string; due: string | null }) =>

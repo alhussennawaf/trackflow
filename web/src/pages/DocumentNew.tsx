@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { Field, Loading, Page, useToast } from '../components/ui';
-import { rpc, uploadFile, useRefData } from '../lib/api';
+import { rpc, uploadFile, useOrgSettings, useRefData } from '../lib/api';
 import { errorText, must, supabase } from '../lib/supabase';
 import type { Doc } from '../lib/types';
 
@@ -10,6 +10,7 @@ import type { Doc } from '../lib/types';
 export function DocumentNew() {
   const { profile, isInternal } = useAuth();
   const ref = useRefData();
+  const org = useOrgSettings();
   const [sp] = useSearchParams();
   const page = (sp.get('page') as 'requests' | 'reports') || 'requests';
   const navigate = useNavigate();
@@ -180,7 +181,7 @@ export function DocumentNew() {
           )}
         </div>
 
-        <Field label="Attachments" wide hint="PDF, drawings, photos. Up to 50 MB each.">
+        <Field label="Attachments" wide hint={`PDF, drawings, photos. Up to ${org.data?.file_store === 'sharepoint' ? '2 GB' : '50 MB'} each.`}>
           <input id="new-files" type="file" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
         </Field>
 

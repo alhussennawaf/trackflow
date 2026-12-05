@@ -33,7 +33,6 @@ export function Files({ owner, canUpload, canDelete, folder, visibilityPicker, e
     setBusy(true);
     try {
       for (const file of Array.from(picked)) {
-        if (file.size > 50 * 1024 * 1024) throw new Error(`${file.name} is larger than 50 MB.`);
         await uploadFile(file, { ...owner, folder: folder ?? '', ...(owner.project_id ? vis : {}) });
       }
       toast(picked.length === 1 ? 'File uploaded' : `${picked.length} files uploaded`);

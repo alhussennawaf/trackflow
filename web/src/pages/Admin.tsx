@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { Empty, Field, Loading, Modal, Page, Pill, useToast } from '../components/ui';
-import { useAction, useRefData } from '../lib/api';
+import { sharepoint, useAction, useOrgSettings, useRefData } from '../lib/api';
 import { fmtDate, PROJECT_STATUS, ROLE_LABEL } from '../lib/labels';
 import { errorText, must, supabase } from '../lib/supabase';
 import type { Project, Role } from '../lib/types';
 
 export function Admin() {
   const { isManager, isAdmin } = useAuth();
-  const [tab, setTab] = useState<'projects' | 'people' | 'codes'>('projects');
+  const [tab, setTab] = useState<'projects' | 'people' | 'codes' | 'files'>('projects');
   if (!isManager) return <Page title="Admin"><Empty title="Only managers and administrators can open this page." /></Page>;
   return (
     <Page title="Admin" subtitle="Projects, JAK staff and the code lists used in reference numbers.">
@@ -16,10 +16,12 @@ export function Admin() {
         <button role="tab" aria-selected={tab === 'projects'} onClick={() => setTab('projects')}>Projects</button>
         <button role="tab" aria-selected={tab === 'people'} onClick={() => setTab('people')}>JAK staff</button>
         <button role="tab" aria-selected={tab === 'codes'} onClick={() => setTab('codes')}>Code lists</button>
+        {isAdmin && <button role="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>Files / SharePoint</button>}
       </div>
       {tab === 'projects' && <Projects />}
       {tab === 'people' && <People canEdit={isAdmin} />}
       {tab === 'codes' && <Codes canEdit={isAdmin} />}
+      {tab === 'files' && isAdmin && <FileStorage />}
     </Page>
   );
 }
@@ -57,6 +59,7 @@ function Projects() {
 
 function ProjectForm({ project, onClose }: { project?: Project; onClose: () => void }) {
   const ref = useRefData();
+  const org = useOrgSettings();
   const toast = useToast();
   const [f, setF] = useState({
     code: project?.code ?? '', name: project?.name ?? '', client: project?.client ?? '', consultant: project?.consultant ?? '',
@@ -75,6 +78,8 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
     const remove = staffNow.filter((s) => !staff.includes(s));
     if (add.length) must(await supabase.from('project_members').insert(add.map((profile_id) => ({ project_id: p.id, profile_id }))));
     for (const profile_id of remove) must(await supabase.from('project_members').delete().eq('project_id', p.id).eq('profile_id', profile_id));
+    // a new project gets its SharePoint folders; if that fails they are created with the first upload
+    if (!project && org.data?.file_store === 'sharepoint') await sharepoint('setup-project', { project_id: p.id }).catch(() => undefined);
   }, [['ref']]);
   const addArea = useAction(async () => must(await supabase.from('levels').insert({ project_id: project!.id, code: area.code, name: area.name.trim(), sort: 50 })), [['ref']]);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -267,6 +272,96 @@ function Codes({ canEdit }: { canEdit: boolean }) {
             ))}
           </ul>
         </div>
+      </div>
+    </section>
+  );
+}
+
+// Where files are kept: the Supabase bucket, or the JAK flowTracker SharePoint site (through the "sharepoint" Edge Function).
+function FileStorage() {
+  const org = useOrgSettings();
+  const toast = useToast();
+  const [site, setSite] = useState<{ site: string; webUrl: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [move, setMove] = useState<{ running: boolean; moved: number; remaining: number | null; failed: { name: string; error: string }[] }>(
+    { running: false, moved: 0, remaining: null, failed: [] });
+  const store = useAction(async (file_store: 'supabase' | 'sharepoint') =>
+    must(await supabase.from('org_settings').update({ file_store }).eq('id', 'org')), [['org-settings']]);
+  if (!org.data) return <Loading />;
+  const onSharePoint = org.data.file_store === 'sharepoint';
+
+  const test = async () => {
+    setTesting(true);
+    try { setSite(await sharepoint<{ site: string; webUrl: string }>('ping')); }
+    catch (e) { setSite(null); toast(errorText(e), 'bad'); }
+    finally { setTesting(false); }
+  };
+
+  // moves a few files per call, until none are left or a whole batch fails
+  const moveAll = async () => {
+    setMove({ running: true, moved: 0, remaining: null, failed: [] });
+    let moved = 0;
+    const failed: { name: string; error: string }[] = [];
+    try {
+      for (;;) {
+        const r = await sharepoint<{ moved: number; failed: { name: string; error: string }[]; remaining: number }>('migrate', { limit: 5 });
+        moved += r.moved;
+        failed.push(...r.failed);
+        setMove({ running: true, moved, remaining: r.remaining, failed: [...failed] });
+        if (r.remaining === 0 || r.moved === 0) break;
+      }
+    } catch (e) {
+      toast(errorText(e), 'bad');
+    }
+    setMove((m) => ({ ...m, running: false }));
+  };
+
+  return (
+    <section className="block">
+      <h2>Where files are kept</h2>
+      <p>
+        New uploads go to <strong>{onSharePoint ? 'SharePoint (JAK flowTracker site)' : 'the app’s own storage (Supabase)'}</strong>.
+        Who can see each file is decided by the app either way; contractors never get SharePoint access.
+      </p>
+
+      <div className="card">
+        <h3>1. Test the SharePoint connection</h3>
+        <p className="muted small">Needs the "sharepoint" Edge Function and its secrets (MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET, SP_SITE_ID) in Supabase.</p>
+        <div className="row gap wrap">
+          <button className="btn" disabled={testing} onClick={test}>{testing ? 'Testing…' : 'Test connection'}</button>
+          {site && <span>Connected to <a href={site.webUrl} target="_blank" rel="noreferrer">{site.site}</a></span>}
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>2. Keep new uploads in SharePoint</h3>
+        {onSharePoint ? (
+          <div className="row gap wrap">
+            <Pill tone="good">On</Pill>
+            <button className="btn ghost" disabled={store.isPending}
+              onClick={() => window.confirm('New uploads will go back to the app’s own storage. Files already in SharePoint stay there. Continue?')
+                && store.mutateAsync('supabase').then(() => toast('New uploads now go to the app’s own storage'), (e) => toast(errorText(e), 'bad'))}>
+              Switch back
+            </button>
+          </div>
+        ) : (
+          <button className="btn primary" disabled={!site || store.isPending} title={site ? undefined : 'Test the connection first'}
+            onClick={() => store.mutateAsync('sharepoint').then(() => toast('New uploads now go to SharePoint'), (e) => toast(errorText(e), 'bad'))}>
+            Switch new uploads to SharePoint
+          </button>
+        )}
+      </div>
+
+      <div className="card">
+        <h3>3. Move existing files to SharePoint</h3>
+        <p className="muted small">Copies each file into its SharePoint folder, then removes it from the app’s own storage. Links in the app keep working.</p>
+        <div className="row gap wrap">
+          <button className="btn" disabled={!onSharePoint || !site || move.running} onClick={moveAll}>{move.running ? 'Moving…' : 'Move existing files'}</button>
+          {move.remaining !== null && <span>{move.moved} moved · {move.remaining} left{move.failed.length ? ` · ${move.failed.length} failed` : ''}</span>}
+        </div>
+        {move.failed.length > 0 && (
+          <ul className="small">{move.failed.map((f, i) => <li key={i}><strong>{f.name}</strong>: {f.error}</li>)}</ul>
+        )}
       </div>
     </section>
   );

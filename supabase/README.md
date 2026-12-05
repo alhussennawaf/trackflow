@@ -9,6 +9,7 @@ The new backend: one database shared by JAK staff and outside companies, with ev
   - `…_code_safeguards.sql` blocks renaming a code once it appears in reference numbers (retire it instead)
   - `…_jak_issued_rfi.sql` lets JAK send company document types (RFI, submittals, reports… not inspections or invoices) to a company (`issued_by_jak`): the company answers, JAK closes
   - `…_company_response.sql` keeps the company's latest answer on the document, and lets JAK return instructions and documents it sent
+  - `…_sharepoint_files.sql` keeps files in SharePoint once switched on (see "Files in SharePoint")
 - `tests/` — runs the migrations on a local PostgreSQL and checks every rule by acting as each kind of user
 - `schema.sql` — **old** schema used by the current proof-of-concept app. Not part of the new backend.
 
@@ -45,6 +46,31 @@ Settings that may change later live in `org_settings`, for example `sequence_sco
    - **Email**: on, with **Confirm email** on. Outside users sign in with an emailed one-time code.
    - Keep **Allow new users to sign up** on. The database refuses anyone who isn't JAK staff or invited.
 4. Sign in first with the account that should be the administrator.
+
+## Files in SharePoint
+
+`…_sharepoint_files.sql` and the `functions/sharepoint` Edge Function keep files in the **JAK flowTracker Documents** SharePoint site. The `files` table still decides who may see each file; contractors never get SharePoint access. The function signs in with the **JAK flowTracker Files** app registration, which has `Sites.Selected` with write access to that one site only.
+
+Folders it creates in the site's Documents library:
+
+```
+ZAC/01 Project files/Drawings/…                          Files page (by folder)
+ZAC/02 Contractors/ADD - Address MEP/Incoming/MIR/ZAC-MIR-ADD-PL-WS-GL-001-0/…   document attachments
+Companies/ADD - Address MEP/…                             company files
+```
+
+Incoming = raised by the company, Outgoing = sent by JAK. A draft's attachments sit in `Draft <id>` until it is submitted, then the folder takes the reference number.
+
+Set up:
+
+1. Run `…_sharepoint_files.sql` (SQL Editor).
+2. Deploy the function: Edge Functions → Deploy a new function → name it `sharepoint` → paste `functions/sharepoint/index.ts`. Or `supabase functions deploy sharepoint`.
+3. Edge Functions → Secrets: `MS_TENANT_ID` (Directory (tenant) ID), `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `SP_SITE_ID`.
+4. In the app: Admin → Files / SharePoint → **Test connection**, then **Switch new uploads to SharePoint**, then **Move existing files**.
+
+Until step 4, everything keeps using the Supabase bucket. Switching back only affects new uploads.
+
+`tests/sharepoint/test.ts` runs the function against fake Microsoft Graph and Supabase servers (`deno run --node-modules-dir=none -A supabase/tests/sharepoint/test.ts`).
 
 ## Run the tests
 
