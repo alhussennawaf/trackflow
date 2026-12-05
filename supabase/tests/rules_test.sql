@@ -169,6 +169,50 @@ select test.act_as(:'pm');
 select test.ok((public.act_on_document(:'n1', 'closed', 'Verified on site')).status = 'closed', 'JAK verifies and closes the NCR');
 reset role;
 
+-- ------------------------------------------------------------------ RFIs both ways
+select test.act_as(:'ali');
+insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
+values (:'sky', 'RFI', :'scc', 'CV', 'EX', 'GL', 'Depth of footing F3', true) returning id as q1, issued_by_jak as q1_jak \gset
+select test.ok(not :'q1_jak'::boolean, 'a contractor''s RFI is always theirs, even if they ask to send it as JAK');
+select test.ok((public.submit_document(:'q1')).status = 'submitted', 'contractor sends an RFI to JAK');
+select test.fails(format($$select public.act_on_document(%L, 'replied')$$, :'q1'), 'contractor cannot answer their own RFI');
+reset role;
+select test.act_as(:'pm');
+select test.ok((public.act_on_document(:'q1', 'replied', 'See drawing S-201')).status = 'replied', 'JAK answers the contractor''s RFI');
+select id as jak from public.companies where kind = 'internal' \gset
+insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
+values (:'sky', 'RFI', :'jak', 'CV', 'EX', 'GL', 'Addressed to ourselves', true) returning id as q2 \gset
+select test.fails(format('select public.submit_document(%L)', :'q2'), 'an RFI JAK sends must go to an outside company');
+insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
+values (:'sky', 'SUB', :'scc', 'CV', 'EX', 'GL', 'Not two-way', true) returning id as q3, issued_by_jak as q3_jak \gset
+select test.ok(not :'q3_jak'::boolean, 'only types that allow it can be sent by JAK');
+insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
+values (:'sky', 'RFI', :'scc', 'CV', 'EX', 'GL', 'Confirm excavator model on site', true) returning id as q4 \gset
+reset role;
+select test.act_as(:'ali');
+select test.ok(not exists (select 1 from public.documents where id = :'q4'), 'company cannot see JAK''s draft RFI');
+reset role;
+select test.act_as(:'pm');
+select test.ok((public.submit_document(:'q4')).ref = 'SKY-RFI-SCC-CV-EX-GL-002-0', 'JAK sends an RFI to the contractor, numbered in the contractor''s series');
+select test.ok((select reviewer_id from public.documents where id = :'q4') = :'pm', 'JAK''s sender follows it up');
+select test.fails(format($$select public.act_on_document(%L, 'replied')$$, :'q4'), 'JAK cannot "answer" its own RFI to the contractor');
+update public.documents set issued_by_jak = false where id = :'q4';
+reset role;
+select test.ok((select issued_by_jak from public.documents where id = :'q4'), 'direction cannot change after the RFI is sent');
+select test.ok(exists (select 1 from public.notices where user_id = :'ali' and title like 'SKY-RFI-SCC-CV-EX-GL-002-0 issued to your company'), 'the contractor is notified');
+select test.act_as(:'ali');
+insert into public.files (document_id, name) values (:'q4', 'excavator datasheet.pdf');
+select test.ok((public.act_on_document(:'q4', 'responded', 'CAT 320, datasheet attached')).status = 'responded', 'contractor answers JAK''s RFI');
+select test.fails(format($$select public.act_on_document(%L, 'closed')$$, :'q4'), 'contractor cannot close JAK''s RFI');
+reset role;
+select test.ok(exists (select 1 from public.notices where user_id = :'pm' and title like '%company responded'), 'JAK is notified of the answer');
+select test.act_as(:'sara');
+select test.ok(not exists (select 1 from public.documents where id = :'q4'), 'another company cannot see JAK''s RFI to SCC');
+reset role;
+select test.act_as(:'pm');
+select test.ok((public.act_on_document(:'q4', 'closed', 'Accepted')).status = 'closed', 'JAK accepts the answer and closes the RFI');
+reset role;
+
 -- ------------------------------------------------------------------ invoices
 select test.act_as(:'ali');
 insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, amount)

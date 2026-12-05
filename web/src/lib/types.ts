@@ -71,6 +71,7 @@ export type DocType = {
   page: 'requests' | 'reports';
   raised_by: 'company' | 'jak';
   review_kind: ReviewKind;
+  jak_review_kind: ReviewKind | null; // set when JAK may also send this type to a company
   sort: number;
   active: boolean;
 };
@@ -107,6 +108,7 @@ export type Doc = {
   amount: number | null;
   payment_ref: string;
   paid_on: string | null;
+  issued_by_jak: boolean;
   submitted_at: string | null;
   created_by: string;
   created_at: string;

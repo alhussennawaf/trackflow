@@ -7,6 +7,7 @@ The new backend: one database shared by JAK staff and outside companies, with ev
   - `…_storage.sql` the private `files` bucket and its rules
   - `…_seed.sql` company settings, the 29 document types and their workflows, trade and level codes
   - `…_code_safeguards.sql` blocks renaming a code once it appears in reference numbers (retire it instead)
+  - `…_jak_issued_rfi.sql` lets JAK send an RFI to a company (`issued_by_jak`): the company answers, JAK closes
 - `tests/` — runs the migrations on a local PostgreSQL and checks every rule by acting as each kind of user
 - `schema.sql` — **old** schema used by the current proof-of-concept app. Not part of the new backend.
 

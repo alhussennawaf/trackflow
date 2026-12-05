@@ -7,7 +7,7 @@ import { byId, rpc, useAction, useComments, useDocument, useRefData, useRevision
 import { ACTION_LABEL, fmtDate, fmtDateTime, fmtMoney, INSPECTION_LABEL, isOverdue, STATUS } from '../lib/labels';
 import { errorText, must, supabase } from '../lib/supabase';
 import type { Doc, DocStatus } from '../lib/types';
-import { canRevise, docTypeName, nextSteps } from '../lib/workflow';
+import { canRevise, docKind, docTypeName, nextSteps } from '../lib/workflow';
 
 export function DocumentDetail() {
   const { id } = useParams();
@@ -44,7 +44,7 @@ export function DocumentDetail() {
   const company = byId(r.companies, d.company_id);
   const reviewer = byId(r.profiles, d.reviewer_id);
   const author = byId(r.profiles, d.created_by);
-  const isInspection = type?.review_kind === 'inspection';
+  const isInspection = docKind(d, r) === 'inspection';
   const canUpload = isInternal || (isDraft && d.created_by === profile.id) || steps.some((s) => s.actor === 'company');
   const companyActs = steps.some((s) => s.actor === 'company');
   const paying = steps.some((s) => s.to_status === 'paid');
@@ -134,7 +134,8 @@ export function DocumentDetail() {
           <section className="card">
             <dl className="kvs">
               <KV k="Project">{project ? `${project.code} · ${project.name}` : '—'}</KV>
-              <KV k="Company">{company ? `${company.code} · ${company.name}` : '—'}</KV>
+              {type?.jak_review_kind && <KV k="Direction">{d.issued_by_jak ? 'JAK → company (JAK asks)' : 'Company → JAK (company asks)'}</KV>}
+              <KV k={d.issued_by_jak ? 'To company' : 'Company'}>{company ? `${company.code} · ${company.name}` : '—'}</KV>
               <KV k="Trade">{d.trade_code ? `${d.trade_code}-${d.sub_trade_code} · ${r.subTrades.find((s) => s.trade_code === d.trade_code && s.code === d.sub_trade_code)?.name ?? ''}` : '—'}</KV>
               <KV k="Level / area">{d.level_code ?? '—'}</KV>
               <KV k="Revision">{d.revision}</KV>

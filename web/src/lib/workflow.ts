@@ -3,10 +3,21 @@ import type { Doc, Profile, Transition } from './types';
 
 export type Who = { profile: Profile; isManager: boolean; isFinance: boolean };
 
+// The workflow a document follows. Mirrors doc_kind_of() in the database.
+export function docKind(doc: Doc, ref: RefData | undefined) {
+  const t = ref?.docTypes.find((x) => x.code === doc.doc_type);
+  return (doc.issued_by_jak && t?.jak_review_kind) || t?.review_kind;
+}
+
+// Sent by JAK to the company, rather than raised by the company. Mirrors doc_from_jak().
+export function docFromJak(doc: Doc, ref: RefData | undefined) {
+  return doc.issued_by_jak || ref?.docTypes.find((x) => x.code === doc.doc_type)?.raised_by === 'jak';
+}
+
 // The next steps this person may take on a document. Mirrors doc_actor_ok() in the database,
 // which has the final say; this only decides which buttons to show.
 export function nextSteps(doc: Doc, ref: RefData, who: Who): Transition[] {
-  const kind = ref.docTypes.find((t) => t.code === doc.doc_type)?.review_kind;
+  const kind = docKind(doc, ref);
   if (!kind) return [];
   return ref.transitions.filter((t) => {
     if (t.review_kind !== kind || t.from_status !== doc.status) return false;
@@ -18,7 +29,7 @@ export function nextSteps(doc: Doc, ref: RefData, who: Who): Transition[] {
 }
 
 export function canRevise(doc: Doc, ref: RefData, who: Who) {
-  const kind = ref.docTypes.find((t) => t.code === doc.doc_type)?.review_kind;
+  const kind = docKind(doc, ref);
   const allowed = ref.revisable.some((r) => r.review_kind === kind && r.status === doc.status);
   if (!allowed) return false;
   return who.profile.kind === 'internal' || doc.company_id === who.profile.company_id;

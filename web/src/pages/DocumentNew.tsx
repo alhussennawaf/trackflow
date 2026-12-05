@@ -26,6 +26,7 @@ export function DocumentNew() {
     description: '',
     due_date: '',
     amount: '',
+    direction: 'jak' as 'jak' | 'company', // for types JAK may also send: who is asking
   });
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState<'' | 'draft' | 'submit'>('');
@@ -41,7 +42,10 @@ export function DocumentNew() {
   const company = ref.data?.companies.find((c) => c.id === f.company_id);
   const subTrades = ref.data?.subTrades.filter((s) => s.trade_code === f.trade_code && s.active) ?? [];
   const levels = ref.data?.levels.filter((l) => l.active && (l.project_id === null || l.project_id === f.project_id)) ?? [];
-  const companies = ref.data?.companies.filter((c) => c.active) ?? [];
+  const twoWay = isInternal && type?.raised_by === 'company' && !!type.jak_review_kind;
+  const sentByJak = twoWay && f.direction === 'jak';
+  // a document JAK sends must go to an outside company
+  const companies = ref.data?.companies.filter((c) => c.active && !(sentByJak && c.kind === 'internal')) ?? [];
   const preview = [project?.code, f.doc_type, company?.code, f.trade_code, f.sub_trade_code, f.level_code].map((p) => p || '…').join('-') + '-###-0';
 
   if (ref.isLoading || !ref.data) return <Loading />;
@@ -67,6 +71,7 @@ export function DocumentNew() {
             description: f.description,
             due_date: f.due_date || null,
             amount: f.amount ? Number(f.amount) : null,
+            issued_by_jak: sentByJak,
           })
           .select()
           .single(),
@@ -83,7 +88,7 @@ export function DocumentNew() {
     }
   };
 
-  const ready = f.project_id && f.doc_type && (f.company_id || !isInternal) && f.trade_code && f.sub_trade_code && f.level_code && f.title.trim()
+  const ready = f.project_id && f.doc_type && (f.company_id || !isInternal) && (!sentByJak || companies.some((c) => c.id === f.company_id)) && f.trade_code && f.sub_trade_code && f.level_code && f.title.trim()
     && (type?.review_kind !== 'invoice' || f.amount);
 
   return (
@@ -111,8 +116,19 @@ export function DocumentNew() {
               ))}
             </select>
           </Field>
+          {twoWay && (
+            <Field label="Direction" hint={sentByJak ? 'JAK asks the company. The company answers in the app.' : 'Raised on behalf of a company. JAK answers.'}>
+              <select id="new-direction" value={f.direction}
+                onChange={(e) => setF((x) => ({ ...x, direction: e.target.value as 'jak' | 'company', company_id: '' }))}>
+                <option value="jak">JAK → company (JAK asks)</option>
+                <option value="company">Company → JAK (company asks)</option>
+              </select>
+            </Field>
+          )}
           {isInternal ? (
-            <Field label="Company" hint={type?.raised_by === 'jak' ? 'The company this is issued to. Use JAK for documents addressed to all.' : 'The company this document is from.'}>
+            <Field label={sentByJak ? 'To company' : 'Company'}
+              hint={sentByJak ? 'The company that must answer. They are notified when you submit.'
+                : type?.raised_by === 'jak' ? 'The company this is issued to. Use JAK for documents addressed to all.' : 'The company this document is from.'}>
               <select id="new-company" required value={f.company_id} onChange={set('company_id')}>
                 <option value="">Choose a company</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
