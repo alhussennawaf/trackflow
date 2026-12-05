@@ -26,7 +26,7 @@ export function DocumentNew() {
     description: '',
     due_date: '',
     amount: '',
-    direction: 'jak' as 'jak' | 'company', // for types JAK may also send: who is asking
+    send_to_company: false, // for types JAK may also send: JAK sends it to the chosen company
   });
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState<'' | 'draft' | 'submit'>('');
@@ -43,7 +43,7 @@ export function DocumentNew() {
   const subTrades = ref.data?.subTrades.filter((s) => s.trade_code === f.trade_code && s.active) ?? [];
   const levels = ref.data?.levels.filter((l) => l.active && (l.project_id === null || l.project_id === f.project_id)) ?? [];
   const twoWay = isInternal && type?.raised_by === 'company' && !!type.jak_review_kind;
-  const sentByJak = twoWay && f.direction === 'jak';
+  const sentByJak = twoWay && f.send_to_company;
   // a document JAK sends must go to an outside company
   const companies = ref.data?.companies.filter((c) => c.active && !(sentByJak && c.kind === 'internal')) ?? [];
   const preview = [project?.code, f.doc_type, company?.code, f.trade_code, f.sub_trade_code, f.level_code].map((p) => p || '…').join('-') + '-###-0';
@@ -117,18 +117,21 @@ export function DocumentNew() {
             </select>
           </Field>
           {twoWay && (
-            <Field label="Direction" hint={sentByJak ? 'JAK asks the company. The company answers in the app.' : 'Raised on behalf of a company. JAK answers.'}>
-              <select id="new-direction" value={f.direction}
-                onChange={(e) => setF((x) => ({ ...x, direction: e.target.value as 'jak' | 'company', company_id: '' }))}>
-                <option value="jak">JAK → company (JAK asks)</option>
-                <option value="company">Company → JAK (company asks)</option>
-              </select>
-            </Field>
+            <div className="field">
+              <span>Send to a contractor</span>
+              <label className="check">
+                <input id="new-send" type="checkbox" checked={f.send_to_company}
+                  onChange={(e) => setF((x) => ({ ...x, send_to_company: e.target.checked, company_id: '' }))} />
+                JAK sends this to the company below, and they answer in the app
+              </label>
+            </div>
           )}
           {isInternal ? (
             <Field label={sentByJak ? 'To company' : 'Company'}
               hint={sentByJak ? 'The company that must answer. They are notified when you submit.'
-                : type?.raised_by === 'jak' ? 'The company this is issued to. Use JAK for documents addressed to all.' : 'The company this document is from.'}>
+                : type?.raised_by === 'jak' ? 'The company this is issued to. Use JAK for documents addressed to all.'
+                : twoWay ? 'The company this document is from (you raise it on their behalf). To send it to them instead, tick "Send to a contractor".'
+                : 'The company this document is from.'}>
               <select id="new-company" required value={f.company_id} onChange={set('company_id')}>
                 <option value="">Choose a company</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}

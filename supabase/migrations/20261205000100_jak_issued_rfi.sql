@@ -1,13 +1,15 @@
--- JAK - flowTracker backend, part 5: JAK can also send an RFI to a company.
+-- JAK - flowTracker backend, part 5: JAK can also send company document types (RFI, submittals, reports…) to a company.
 -- A document type raised by companies may allow JAK staff to issue it the other way round.
 -- Such a document is marked issued_by_jak and follows the type's jak_review_kind workflow:
--- for RFIs that is 'instruction' (the company responds, JAK closes).
+-- 'instruction' (the company responds, JAK closes).
 
 alter table public.doc_types add column jak_review_kind text
   check (jak_review_kind in ('submittal', 'inspection', 'reply', 'report', 'instruction', 'ncr', 'invoice'));
 alter table public.documents add column issued_by_jak boolean not null default false;
 
-update public.doc_types set jak_review_kind = 'instruction' where code = 'RFI';
+-- every company type except inspections and money documents, which JAK never sends to a company
+update public.doc_types set jak_review_kind = 'instruction'
+ where raised_by = 'company' and review_kind not in ('inspection', 'invoice');
 
 -- Issued by JAK: either the type is always JAK's, or this document was sent by JAK.
 create function public.doc_from_jak(d public.documents) returns boolean

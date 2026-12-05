@@ -184,8 +184,11 @@ insert into public.documents (project_id, doc_type, company_id, trade_code, sub_
 values (:'sky', 'RFI', :'jak', 'CV', 'EX', 'GL', 'Addressed to ourselves', true) returning id as q2 \gset
 select test.fails(format('select public.submit_document(%L)', :'q2'), 'an RFI JAK sends must go to an outside company');
 insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
-values (:'sky', 'SUB', :'scc', 'CV', 'EX', 'GL', 'Not two-way', true) returning id as q3, issued_by_jak as q3_jak \gset
-select test.ok(not :'q3_jak'::boolean, 'only types that allow it can be sent by JAK');
+values (:'sky', 'MIR', :'scc', 'CV', 'EX', 'GL', 'Not two-way', true) returning id as q3, issued_by_jak as q3_jak \gset
+select test.ok(not :'q3_jak'::boolean, 'inspections cannot be sent by JAK');
+insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
+values (:'sky', 'SD', :'scc', 'CV', 'EX', 'GL', 'Updated shoring layout for your comment', true) returning id as q5 \gset
+select test.ok((public.submit_document(:'q5')).issued_by_jak, 'JAK can send a shop drawing to the contractor');
 insert into public.documents (project_id, doc_type, company_id, trade_code, sub_trade_code, level_code, title, issued_by_jak)
 values (:'sky', 'RFI', :'scc', 'CV', 'EX', 'GL', 'Confirm excavator model on site', true) returning id as q4 \gset
 reset role;
@@ -204,6 +207,7 @@ select test.act_as(:'ali');
 insert into public.files (document_id, name) values (:'q4', 'excavator datasheet.pdf');
 select test.ok((public.act_on_document(:'q4', 'responded', 'CAT 320, datasheet attached')).status = 'responded', 'contractor answers JAK''s RFI');
 select test.fails(format($$select public.act_on_document(%L, 'closed')$$, :'q4'), 'contractor cannot close JAK''s RFI');
+select test.ok((public.act_on_document(:'q5', 'responded', 'No comments')).status = 'responded', 'contractor answers JAK''s shop drawing');
 reset role;
 select test.ok(exists (select 1 from public.notices where user_id = :'pm' and title like '%company responded'), 'JAK is notified of the answer');
 select test.act_as(:'sara');

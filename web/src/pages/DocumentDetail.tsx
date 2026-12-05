@@ -134,7 +134,7 @@ export function DocumentDetail() {
           <section className="card">
             <dl className="kvs">
               <KV k="Project">{project ? `${project.code} · ${project.name}` : '—'}</KV>
-              {type?.jak_review_kind && <KV k="Direction">{d.issued_by_jak ? 'JAK → company (JAK asks)' : 'Company → JAK (company asks)'}</KV>}
+              {type?.jak_review_kind && <KV k="Direction">{d.issued_by_jak ? 'Sent by JAK to the company' : 'From the company to JAK'}</KV>}
               <KV k={d.issued_by_jak ? 'To company' : 'Company'}>{company ? `${company.code} · ${company.name}` : '—'}</KV>
               <KV k="Trade">{d.trade_code ? `${d.trade_code}-${d.sub_trade_code} · ${r.subTrades.find((s) => s.trade_code === d.trade_code && s.code === d.sub_trade_code)?.name ?? ''}` : '—'}</KV>
               <KV k="Level / area">{d.level_code ?? '—'}</KV>
