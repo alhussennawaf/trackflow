@@ -109,6 +109,9 @@ export type Doc = {
   payment_ref: string;
   paid_on: string | null;
   issued_by_jak: boolean;
+  company_response: string;
+  responded_by: string | null;
+  responded_at: string | null;
   submitted_at: string | null;
   created_by: string;
   created_at: string;

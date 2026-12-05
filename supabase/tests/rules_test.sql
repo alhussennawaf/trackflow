@@ -214,6 +214,18 @@ select test.act_as(:'sara');
 select test.ok(not exists (select 1 from public.documents where id = :'q4'), 'another company cannot see JAK''s RFI to SCC');
 reset role;
 select test.act_as(:'pm');
+select test.ok((select company_response = 'CAT 320, datasheet attached' and responded_by = :'ali' from public.documents where id = :'q4'),
+               'the company''s answer is stored on the document');
+select test.ok((public.act_on_document(:'q4', 'returned', 'Also give the bucket size')).status = 'returned', 'JAK returns the answer with a reason');
+reset role;
+select test.act_as(:'ali');
+update public.documents set company_response = 'forged' where id = :'q4';
+select test.ok((select official_reply from public.documents where id = :'q4') = 'Also give the bucket size', 'contractor sees why it was returned');
+select test.ok((public.act_on_document(:'q4', 'responded', 'CAT 320, 1.2 m3 bucket')).company_response = 'CAT 320, 1.2 m3 bucket', 'contractor answers again');
+select test.ok(exists (select 1 from public.doc_comments where document_id = :'q4' and body = 'Earlier response: CAT 320, datasheet attached' and not internal),
+               'the earlier answer is kept as a comment the contractor can see');
+reset role;
+select test.act_as(:'pm');
 select test.ok((public.act_on_document(:'q4', 'closed', 'Accepted')).status = 'closed', 'JAK accepts the answer and closes the RFI');
 reset role;
 

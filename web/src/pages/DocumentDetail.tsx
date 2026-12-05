@@ -88,7 +88,9 @@ export function DocumentDetail() {
               <h2>{companyActs ? 'Your response' : paying ? 'Payment' : 'Your review'}</h2>
               <Field
                 label={companyActs ? 'Response to JAK' : paying ? 'Payment reference (for paid)' : 'Official reply to the company'}
-                hint={companyActs ? 'Explain the action taken. Attach evidence below.' : paying ? undefined : 'The company sees this. Use the comments below for internal notes.'}
+                hint={companyActs ? 'Explain the action taken. Attach evidence below.' : paying ? undefined
+                  : steps.some((s) => s.to_status === 'returned') ? 'The company sees this. To return it, write the reason; to close it, an optional closing note.'
+                  : 'The company sees this. Use the comments below for internal notes.'}
                 wide
               >
                 <textarea id="action-reply" rows={paying ? 1 : 4} value={reply} onChange={(e) => setReply(e.target.value)} />
@@ -98,7 +100,8 @@ export function DocumentDetail() {
                   const label = (isInspection && INSPECTION_LABEL[s.to_status as DocStatus]) || ACTION_LABEL[s.to_status as DocStatus] || s.to_status;
                   const tone = STATUS[s.to_status as DocStatus]?.tone;
                   return (
-                    <button key={s.to_status} disabled={act.isPending}
+                    <button key={s.to_status} disabled={act.isPending || (s.to_status === 'returned' && !reply.trim())}
+                      title={s.to_status === 'returned' && !reply.trim() ? 'Write the reason first' : undefined}
                       className={`btn ${tone === 'good' ? 'good' : tone === 'bad' ? 'bad' : ''} ${s.to_status === 'under_review' ? 'ghost' : ''}`}
                       onClick={() => run(s.to_status as DocStatus)}>
                       {label}
@@ -109,13 +112,29 @@ export function DocumentDetail() {
             </section>
           )}
 
-          {d.official_reply && (
-            <section className="card reply-card">
-              <h2>JAK reply {d.review_code && <Pill tone={STATUS[d.status].tone}>Code {d.review_code}</Pill>}</h2>
-              <p className="prewrap">{d.official_reply}</p>
-              <small className="muted">{byId(r.profiles, d.replied_by)?.full_name ?? 'JAK'} · {fmtDateTime(d.replied_at)}</small>
-            </section>
-          )}
+          {/* the company's answer and JAK's reply, oldest first */}
+          {[
+            d.company_response && {
+              at: d.responded_at ?? '',
+              el: (
+                <section key="response" className="card reply-card">
+                  <h2>{company?.name ?? 'Company'} response</h2>
+                  <p className="prewrap">{d.company_response}</p>
+                  <small className="muted">{byId(r.profiles, d.responded_by)?.full_name ?? company?.name} · {fmtDateTime(d.responded_at)}</small>
+                </section>
+              ),
+            },
+            d.official_reply && {
+              at: d.replied_at ?? '',
+              el: (
+                <section key="reply" className="card reply-card">
+                  <h2>JAK reply {d.review_code && <Pill tone={STATUS[d.status].tone}>Code {d.review_code}</Pill>}</h2>
+                  <p className="prewrap">{d.official_reply}</p>
+                  <small className="muted">{byId(r.profiles, d.replied_by)?.full_name ?? 'JAK'} · {fmtDateTime(d.replied_at)}</small>
+                </section>
+              ),
+            },
+          ].filter((x) => !!x).sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.el)}
 
           <section className="card">
             <h2>Description</h2>
