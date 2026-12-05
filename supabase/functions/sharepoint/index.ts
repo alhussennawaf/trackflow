@@ -14,6 +14,8 @@
 //   setup-project { project_id }           → { ok }                     creates the project's folders (staff)
 //   ping          {}                       → { site, webUrl }           checks the connection (admins)
 //   migrate       { limit? }               → { moved, failed, remaining } moves files from Supabase storage (admins)
+//   chunk         (file piece as the body; x-file-id, x-upload-url, x-content-range headers) → { status, item }
+//                 backup for upload: forwards one piece when the browser can't reach SharePoint itself
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
@@ -26,6 +28,7 @@ const ORIGINS = ['https://app.jadahalkhozama.com', 'http://localhost:5173'];
 const CHUNK = 320 * 1024 * 16; // 5 MiB; SharePoint wants multiples of 320 KiB
 const GRAPH = env('GRAPH_URL') || 'https://graph.microsoft.com/v1.0'; // overridable for local tests only
 const LOGIN = env('MS_LOGIN_URL') || 'https://login.microsoftonline.com';
+const UPLOAD_HOSTS = (env('SP_UPLOAD_HOSTS') || '.sharepoint.com').split(',');
 const DRIVE = `/sites/${MS.site}/drive`;
 
 class HttpError extends Error {
@@ -109,7 +112,7 @@ async function uploadSession(parentId: string, name: string) {
 
 // ------------------------------------------------------------------ requests
 
-type Ctx = { user: SupabaseClient; svc: SupabaseClient; uid: string; body: Record<string, unknown> };
+type Ctx = { user: SupabaseClient; svc: SupabaseClient; uid: string; body: Record<string, unknown>; raw?: ArrayBuffer };
 type FileRow = { id: string; name: string; size: number; store: string; sp_item_id: string | null; uploaded_by: string; storage_path: string };
 
 const str = (v: unknown, name: string) => (typeof v === 'string' && v ? v : fail(400, `Missing ${name}`)) as string;
@@ -260,13 +263,26 @@ const actions: Record<string, (c: Ctx) => Promise<unknown>> = {
     const { count } = await c.svc.from('files').select('id', { count: 'exact', head: true }).eq('store', 'supabase');
     return { moved, failed, remaining: count ?? 0 };
   },
+
+  // Backup route when the browser can't send a piece to SharePoint itself: it sends it here and this passes it on.
+  async chunk(c) {
+    await pendingUpload(c);
+    const url = new URL(str(c.body.upload_url, 'upload_url'));
+    // only ever forward to SharePoint's own upload links
+    const hostOk = UPLOAD_HOSTS.some((h) => url.host === h.replace(/^\./, '') || url.host.endsWith(h));
+    if (!hostOk || (url.protocol !== 'https:' && !env('SP_UPLOAD_HOSTS'))) fail(400, 'Not a SharePoint upload link');
+    const res = await fetch(url, { method: 'PUT', headers: { 'Content-Range': str(c.body.range, 'range') }, body: c.raw ?? fail(400, 'Missing file piece') });
+    const text = await res.text();
+    if (!res.ok) fail(502, `SharePoint refused the upload (${res.status})`);
+    return { status: res.status, item: res.status === 200 || res.status === 201 ? JSON.parse(text) : null };
+  },
 };
 
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin') ?? '';
   const cors = {
     'Access-Control-Allow-Origin': ORIGINS.includes(origin) ? origin : ORIGINS[0],
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-action, x-file-id, x-upload-url, x-content-range',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   };
@@ -280,9 +296,14 @@ Deno.serve(async (req) => {
     const { data: u } = await user.auth.getUser(auth.replace(/^Bearer /i, ''));
     if (!u.user) fail(401, 'Sign in first');
     const svc = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-    const body = await req.json().catch(() => ({}));
+    // JSON for every action, except "chunk", which carries the file piece itself and its details in headers
+    const binary = (req.headers.get('Content-Type') ?? '').startsWith('application/octet-stream');
+    const body = binary
+      ? { action: req.headers.get('x-action'), file_id: req.headers.get('x-file-id'), upload_url: req.headers.get('x-upload-url'), range: req.headers.get('x-content-range') }
+      : await req.json().catch(() => ({}));
+    const raw = binary ? await req.arrayBuffer() : undefined;
     const run = actions[String(body.action)] ?? fail(400, 'Unknown action');
-    return reply(200, await run({ user, svc, uid: u.user!.id, body }));
+    return reply(200, await run({ user, svc, uid: u.user!.id, body, raw }));
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     if (status >= 500) console.error(e);

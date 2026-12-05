@@ -9,8 +9,12 @@ export const db = {
     { id: 'f1', name: 'Site plan.dwg', size: 7_000_000, store: 'sharepoint', sp_item_id: null as string | null, uploaded_by: 'u1', storage_path: 'files/f1/a', document_id: null },
     { id: 'f2', name: 'mix design?.pdf', size: 1000, store: 'sharepoint', sp_item_id: null as string | null, uploaded_by: 'u1', storage_path: 'files/f2/b', document_id: DOC },
     { id: 'f3', name: 'other.pdf', size: 10, store: 'sharepoint', sp_item_id: null as string | null, uploaded_by: 'someone-else', storage_path: 'files/f3/c', document_id: null },
+    { id: 'f4', name: 'old spec.pdf', size: 5_000_000, store: 'supabase', sp_item_id: null as string | null, uploaded_by: 'u1', storage_path: 'files/f4/old_spec.pdf', document_id: null },
+    { id: 'f5', name: 'lost.pdf', size: 3, store: 'supabase', sp_item_id: null as string | null, uploaded_by: 'u1', storage_path: 'files/f5/lost.pdf', document_id: null },
+    { id: 'f6', name: 'via server.pdf', size: 6_000_000, store: 'sharepoint', sp_item_id: null as string | null, uploaded_by: 'u1', storage_path: 'files/f6/v', document_id: null },
   ],
   docRef: null as string | null,
+  storage: new Map<string, Uint8Array>([['files/f4/old_spec.pdf', new Uint8Array(5_000_000).fill(1)]]),
   calls: [] as string[],
 };
 const docFolder = () => ['ZAC', '02 Contractors', 'ADD - Address MEP', 'Incoming', 'MIR', db.docRef ?? `Draft ${DOC.slice(0, 8)}`];
@@ -81,6 +85,17 @@ Deno.serve({ port: 9999, onListen() {} }, async (req) => {
   // ---- Supabase
   if (p === '/auth/v1/user') return req.headers.get('Authorization') === 'Bearer user-jwt' ? json({ id: 'u1', aud: 'authenticated' }) : json({ msg: 'bad jwt' }, 401);
   const one = (rows: unknown[]) => (req.headers.get('Accept') ?? '').includes('vnd.pgrst.object') ? (rows.length ? json(rows[0]) : json({ message: 'none' }, 406)) : json(rows);
+  if (p.startsWith('/storage/v1/object/')) {
+    if (req.method === 'DELETE') { const b = await req.json(); for (const k of b.prefixes) db.storage.delete(k); return json([]); }
+    const key = p.replace(/^\/storage\/v1\/object\/(authenticated\/)?files\//, ''); // bucket "files", then the object name
+    const data = db.storage.get(key);
+    return data ? new Response(data, { headers: { 'Content-Type': 'application/octet-stream' } }) : json({ message: 'Object not found' }, 404);
+  }
+  if (p === '/rest/v1/files' && !u.searchParams.get('id')) {
+    const rows = db.files.filter((f) => f.store === u.searchParams.get('store')?.replace('eq.', ''));
+    const limit = Number(u.searchParams.get('limit') ?? rows.length);
+    return new Response(req.method === 'HEAD' ? null : JSON.stringify(rows.slice(0, limit)), { headers: { 'Content-Type': 'application/json', 'Content-Range': `0-${rows.length - 1}/${rows.length}` } });
+  }
   if (p === '/rest/v1/files') {
     const id = u.searchParams.get('id')?.replace('eq.', '');
     const svc = req.headers.get('Authorization') === 'Bearer service-key';

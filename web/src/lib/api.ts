@@ -159,25 +159,48 @@ export async function uploadFile(
 }
 
 // The browser sends the file straight to SharePoint in 5 MB pieces through a one-time upload link.
+// If the browser isn't allowed to reach SharePoint, the pieces go through the Edge Function instead.
+let viaServer = false;
+
 async function uploadToSharePoint(row: FileRow, file: File) {
   const { uploadUrl, chunkSize } = await sharepoint<{ uploadUrl: string; chunkSize: number }>('upload', { file_id: row.id });
-  let item: { id?: string } = {};
+  let item: { id?: string } | null = null;
   for (let start = 0; start < file.size || start === 0; start += chunkSize) {
     const end = Math.min(start + chunkSize, file.size);
-    const res = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Range': `bytes ${start}-${Math.max(end - 1, 0)}/${file.size}` },
-      body: file.slice(start, end),
-    });
-    if (!res.ok) {
-      await fetch(uploadUrl, { method: 'DELETE' }).catch(() => undefined);
-      throw new Error(`Upload to SharePoint failed (${res.status}).`);
-    }
-    if (res.status === 200 || res.status === 201) item = await res.json();
+    const range = `bytes ${start}-${Math.max(end - 1, 0)}/${file.size}`;
+    item = await sendPiece(row.id, uploadUrl, range, file.slice(start, end)) ?? item;
     if (end >= file.size) break;
   }
-  if (!item.id) throw new Error('SharePoint did not confirm the upload.');
+  if (!item?.id) throw new Error('SharePoint did not confirm the upload.');
   await sharepoint('complete', { file_id: row.id, item_id: item.id });
+}
+
+// Sends one piece; returns the SharePoint item once the last piece is in.
+async function sendPiece(fileId: string, uploadUrl: string, range: string, piece: Blob): Promise<{ id?: string } | null> {
+  if (!viaServer) {
+    let res: Response | null = null;
+    try {
+      res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Range': range }, body: piece });
+    } catch {
+      viaServer = true; // blocked by the browser (no answer at all): use the server route from now on
+    }
+    if (res) {
+      if (!res.ok) {
+        await fetch(uploadUrl, { method: 'DELETE' }).catch(() => undefined);
+        throw new Error(`Upload to SharePoint failed (${res.status}).`);
+      }
+      return res.status === 200 || res.status === 201 ? await res.json() : null;
+    }
+  }
+  const { data, error } = await supabase.functions.invoke('sharepoint', {
+    body: piece,
+    headers: { 'Content-Type': 'application/octet-stream', 'x-action': 'chunk', 'x-file-id': fileId, 'x-upload-url': uploadUrl, 'x-content-range': range },
+  });
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+    throw new Error(body?.error ?? error.message);
+  }
+  return (data as { item: { id?: string } | null }).item;
 }
 
 export async function openFile(f: FileRow) {

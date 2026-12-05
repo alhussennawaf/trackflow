@@ -5,7 +5,7 @@ import { db, tree } from './fake.ts';
 for (const [k, v] of Object.entries({
   SUPABASE_URL: 'http://localhost:9999', SUPABASE_ANON_KEY: 'anon-key', SUPABASE_SERVICE_ROLE_KEY: 'service-key',
   MS_TENANT_ID: 'TENANT', MS_CLIENT_ID: 'CLIENT', MS_CLIENT_SECRET: 'SECRET', SP_SITE_ID: 'SITE',
-  GRAPH_URL: 'http://localhost:9999/graph/v1.0', MS_LOGIN_URL: 'http://localhost:9999/login',
+  GRAPH_URL: 'http://localhost:9999/graph/v1.0', MS_LOGIN_URL: 'http://localhost:9999/login', SP_UPLOAD_HOSTS: 'localhost:9999',
 })) Deno.env.set(k, v);
 await import('../../functions/sharepoint/index.ts');
 await new Promise((r) => setTimeout(r, 300));
@@ -77,6 +77,41 @@ ok((await call('setup-project', { project_id: 'p1' })).status === 200
 ok((await call('delete', { file_id: 'f3' })).status === 403, "cannot delete someone else's file");
 ok((await call('delete', { file_id: 'f1' })).status === 200 && !tree().some((t) => t.includes('Site plan')) && !db.files.some((f) => f.id === 'f1'),
    'delete removes the record and the SharePoint file');
+
+// backup route: the pieces go through the function (as the website does when the browser is blocked)
+async function sendViaServer(fileId: string, uploadUrl: string, chunkSize: number, size: number, url = uploadUrl) {
+  const file = new Blob([new Uint8Array(size).fill(3)]);
+  let item: { id?: string } | null = null;
+  for (let start = 0; start < size; start += chunkSize) {
+    const end = Math.min(start + chunkSize, size);
+    const res = await fetch('http://localhost:8000', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer user-jwt', 'Content-Type': 'application/octet-stream', 'x-action': 'chunk', 'x-file-id': fileId,
+                 'x-upload-url': url, 'x-content-range': `bytes ${start}-${end - 1}/${size}` },
+      body: file.slice(start, end),
+    });
+    const b = await res.json();
+    if (!res.ok) return { status: res.status, error: b.error };
+    item = b.item ?? item;
+  }
+  return { status: 200, item };
+}
+const up6 = await call('upload', { file_id: 'f6' });
+ok((await sendViaServer('f6', up6.body.uploadUrl, up6.body.chunkSize, 6_000_000, 'https://evil.example/upload/x')).status === 400,
+   'the backup route only forwards to SharePoint upload links');
+const via = await sendViaServer('f6', up6.body.uploadUrl, up6.body.chunkSize, 6_000_000);
+ok(via.status === 200 && via.item?.id, 'a 6 MB file uploads through the backup route', via);
+ok((await call('complete', { file_id: 'f6', item_id: via.item!.id })).status === 200 && tree().includes('/ZAC/01 Project files/Drawings/via server.pdf (6000000)'),
+   'and is recorded like a direct upload', tree());
+
+// move existing files out of Supabase storage
+const mig = await call('migrate', { limit: 5 });
+ok(mig.status === 200 && mig.body.moved === 1 && mig.body.failed.length === 1 && mig.body.failed[0].name === 'lost.pdf' && mig.body.remaining === 1,
+   'migrate moves what it can and reports what it cannot', mig);
+const f4 = db.files.find((f) => f.id === 'f4')!;
+ok(f4.store === 'sharepoint' && f4.sp_item_id && tree().includes('/ZAC/01 Project files/Drawings/old spec.pdf (5000000)') && !db.storage.has('files/f4/old_spec.pdf'),
+   'a moved file is in SharePoint, recorded, and removed from Supabase storage', { f4, tree: tree() });
+ok((await call('open', { file_id: 'f4' })).body.url === `https://dl.example/${f4.sp_item_id}`, 'a moved file opens from SharePoint');
 
 console.log('\n' + tree().join('\n'));
 console.log(failures ? `\n${failures} FAILED` : '\nAll Edge Function checks passed.');

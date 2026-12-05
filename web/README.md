@@ -35,7 +35,7 @@ Workers & Pages → Create → Pages → Connect to Git → the trackflow reposi
 
 **Publishing:** Cloudflare builds and publishes the `app-v1` branch automatically. Work happens on a separate branch and is copied into `app-v1` only once it is tested, so unfinished changes never reach users.
 
-`public/_redirects` sends every path to the app, so links like `/documents/…` open directly. Add the custom domain `app.jadahalkhozama.com` in the Pages project and create the CNAME record it shows at the domain's DNS provider (Squarespace).
+Links like `/documents/…` open directly: with no `404.html`, Cloudflare Pages serves the app for every path (a `_redirects` rule for this is not needed and is ignored). Add the custom domain `app.jadahalkhozama.com` in the Pages project and create the CNAME record it shows at the domain's DNS provider (Squarespace).
 
 ## Supabase settings the website needs
 
