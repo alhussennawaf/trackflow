@@ -165,9 +165,11 @@ const actions: Record<string, (c: Ctx) => Promise<unknown>> = {
   async open(c) {
     const f = await visibleFile(c);
     if (!f.sp_item_id) fail(409, 'This file is still uploading');
-    const item = await graph<Record<string, string>>(`${DRIVE}/items/${f.sp_item_id}?$select=id,@microsoft.graph.downloadUrl`, {}, true);
-    const url = item?.['@microsoft.graph.downloadUrl'];
-    return { url: url ?? fail(404, 'The file is no longer in SharePoint') };
+    // no $select: with it SharePoint may leave out the download link or rename it to @content.downloadUrl
+    const item = await graph<Record<string, string>>(`${DRIVE}/items/${f.sp_item_id}`, {}, true);
+    if (!item) fail(404, 'The file is no longer in SharePoint');
+    const url = item!['@microsoft.graph.downloadUrl'] ?? item!['@content.downloadUrl'];
+    return { url: url ?? fail(502, 'SharePoint did not give a download link for this file') };
   },
 
   async delete(c) {
