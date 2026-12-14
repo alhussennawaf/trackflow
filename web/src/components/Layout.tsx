@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-import { byId, useAction, useNotices, useRefData } from '../lib/api';
+import { byId, useAction, useEmailPref, useNotices, useRefData, useSetEmailPref } from '../lib/api';
 import { fmtDateTime, ROLE_LABEL } from '../lib/labels';
 import { must, supabase } from '../lib/supabase';
 
@@ -96,6 +96,9 @@ function Bell() {
   const notices = useNotices();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { profile } = useAuth();
+  const emailPref = useEmailPref(profile?.id);
+  const setEmailPref = useSetEmailPref(profile?.id);
   const unread = notices.data?.filter((n) => !n.read).length ?? 0;
   const markRead = useAction(async (ids: string[]) => must(await supabase.from('notices').update({ read: true }).in('id', ids)), [['notices']]);
   const go = (link: string, id: string) => {
@@ -103,6 +106,8 @@ function Bell() {
     setOpen(false);
     const [kind, target] = link.split(':');
     if (kind === 'document' && target) navigate(`/documents/${target}`);
+    // report reminders: reports:<project>:<type>
+    if (kind === 'reports' && target) navigate(`/reports?project=${target}&type=${link.split(':')[2] ?? ''}&status=all`);
   };
   return (
     <div className="bell">
@@ -118,6 +123,11 @@ function Bell() {
               <button className="link" onClick={() => markRead.mutate(notices.data!.filter((n) => !n.read).map((n) => n.id))}>Mark all read</button>
             )}
           </div>
+          <label className="bell-email" title="Emails when something is waiting for you or has been answered. Report reminders are always emailed.">
+            <input type="checkbox" checked={emailPref.data ?? true} disabled={emailPref.isLoading || setEmailPref.isPending}
+              onChange={(e) => setEmailPref.mutate(e.target.checked)} />
+            Email me when something is waiting for me or answered
+          </label>
           {!notices.data?.length && <p className="muted pad">Nothing yet.</p>}
           <ul>
             {notices.data?.map((n) => (

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { byId } from '../lib/api';
+import { byId, type ReportStatus } from '../lib/api';
 import { DONE_STATUSES, fmtDate } from '../lib/labels';
 import type { Doc } from '../lib/types';
 import { Pill } from './ui';
@@ -101,7 +101,7 @@ export function WeeklyChart({ docs }: { docs: Doc[] }) {
   );
 }
 
-// ------------------------------------------------------------------ progress reports due
+// ------------------------------------------------------------------ progress reports (JAK internal)
 
 export const PROGRESS_TYPES = [
   { code: 'DPR', name: 'Daily' },
@@ -111,55 +111,52 @@ export const PROGRESS_TYPES = [
   { code: 'YPR', name: 'Yearly' },
 ] as const;
 
-// The last day a report of this kind should have been submitted by.
-function dueSince(code: string, now: Date): Date {
-  const d = new Date(now); d.setHours(0, 0, 0, 0);
-  if (code === 'DPR') { // the previous working day (Friday and Saturday off)
-    do d.setDate(d.getDate() - 1); while (d.getDay() === 5 || d.getDay() === 6);
-    return d;
+const fmtTime = (s: string | null) => (s ? new Date(s).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
+
+type RefLite = { projects: { id: string; code: string; name: string }[]; profiles: { id: string; full_name: string; email: string }[] };
+
+// One row per project with a report policy: where each required report stands, and who is responsible.
+export function ReportsDue({ rows, ref }: { rows: ReportStatus[]; ref: RefLite }) {
+  const projects = [...new Set(rows.map((r) => r.project_id))]
+    .sort((a, b) => (byId(ref.projects, a)?.code ?? '').localeCompare(byId(ref.projects, b)?.code ?? ''));
+  if (!projects.length) {
+    return <p className="muted">No project has a progress-report policy yet. A manager sets it in Admin → Projects → (project) → Progress reports.</p>;
   }
-  if (code === 'WPR') return new Date(d.getTime() - 7 * DAY);
-  if (code === 'MPR') return new Date(d.getFullYear(), d.getMonth() - 1, d.getDate());
-  if (code === 'QPR') return new Date(d.getFullYear(), d.getMonth() - 3, d.getDate());
-  return new Date(d.getFullYear() - 1, d.getMonth(), d.getDate());
-}
-
-type Latest = { project_id: string; company_id: string; doc_type: string; submitted_at: string };
-type RefLite = { projects: { id: string; code: string; name: string }[]; companies: { id: string; code: string; name: string; kind: string }[] };
-
-// One row per company working on a project: when each kind of progress report was last submitted.
-export function ReportsDue({ latest, pairs, ref }: { latest: Latest[]; pairs: { project_id: string; company_id: string }[]; ref: RefLite }) {
-  const now = new Date();
-  if (!pairs.length) return <p className="muted">No contractors are working on these projects yet.</p>;
-  const last = (p: { project_id: string; company_id: string }, code: string) =>
-    latest.find((r) => r.project_id === p.project_id && r.company_id === p.company_id && r.doc_type === code)?.submitted_at;
   return (
     <div className="table-wrap">
       <table className="table reports-due">
         <thead>
-          <tr><th>Project</th><th>Company</th>{PROGRESS_TYPES.map((t) => <th key={t.code}>{t.name}</th>)}</tr>
+          <tr><th>Project</th><th>Responsible</th>{PROGRESS_TYPES.map((t) => <th key={t.code}>{t.name}</th>)}</tr>
         </thead>
         <tbody>
-          {pairs.map((p) => (
-            <tr key={`${p.project_id}-${p.company_id}`}>
-              <td>{byId(ref.projects, p.project_id)?.code}</td>
-              <td>{byId(ref.companies, p.company_id)?.code} · {byId(ref.companies, p.company_id)?.name}</td>
-              {PROGRESS_TYPES.map((t) => {
-                const at = last(p, t.code);
-                const late = !at || new Date(at) < dueSince(t.code, now);
-                const to = `/reports?type=${t.code}&project=${p.project_id}&status=current`;
-                return (
-                  <td key={t.code}>
-                    <Link to={to} className="due-cell" title={at ? `Last submitted ${fmtDate(at)}` : 'None submitted yet'}>
-                      {!at ? <Pill tone="neutral">None yet</Pill>
-                        : late ? <Pill tone="bad">Late · {fmtDate(at)}</Pill>
-                        : <Pill tone="good">✓ {fmtDate(at)}</Pill>}
-                    </Link>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {projects.map((pid) => {
+            const mine = rows.filter((r) => r.project_id === pid);
+            const engineers = mine[0]?.engineers ?? [];
+            return (
+              <tr key={pid}>
+                <td>{byId(ref.projects, pid)?.code}</td>
+                <td className="wrap">{engineers.length
+                  ? engineers.map((id) => { const p = byId(ref.profiles, id); return p?.full_name || p?.email || '—'; }).join(', ')
+                  : <Pill tone="warn">Nobody assigned</Pill>}</td>
+                {PROGRESS_TYPES.map((t) => {
+                  const r = mine.find((x) => x.doc_type === t.code);
+                  if (!r) return <td key={t.code} className="muted" title="Not required on this project">—</td>;
+                  const next = r.next_deadline ? `Next due ${fmtDate(r.next_deadline)} ${fmtTime(r.next_deadline)}` : '';
+                  const last = r.last_submitted ? `Last submitted ${fmtDate(r.last_submitted)}` : 'None submitted yet';
+                  return (
+                    <td key={t.code}>
+                      <Link to={`/reports?project=${pid}&type=${t.code}&status=all`} className="due-cell" title={`${last}. ${next}`}>
+                        {r.state === 'late' ? <Pill tone="bad">! Late · was due {fmtDate(r.last_deadline)}</Pill>
+                          : r.state === 'due_today' ? <Pill tone="warn">Due today {fmtTime(r.next_deadline)}</Pill>
+                          : r.state === 'done' ? <Pill tone="good">✓ In · {fmtDate(r.last_submitted)}</Pill>
+                          : <Pill tone="neutral">✓ Next {fmtDate(r.next_deadline)}</Pill>}
+                      </Link>
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

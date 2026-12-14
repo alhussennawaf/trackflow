@@ -33,7 +33,7 @@ export function Documents({ page }: { page: 'requests' | 'reports' }) {
       title={page === 'requests' ? 'Requests' : 'Reports'}
       subtitle={page === 'requests'
         ? 'Submittals, inspection requests, RFIs, instructions and commercial documents.'
-        : isInternal ? 'Daily, weekly, monthly, quarterly and yearly progress reports, other reports and NCRs.' : 'Your progress reports and other reports, and NCRs raised against your company.'}
+        : isInternal ? 'JAK progress reports (daily to yearly, internal), other reports and NCRs.' : 'Your reports, and NCRs raised against your company.'}
       actions={canCreate && <Link className="btn primary" to={`/documents/new?page=${page}`}>New {page === 'requests' ? 'request' : 'report'}</Link>}
     >
       <div className="filters">

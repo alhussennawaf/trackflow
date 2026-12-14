@@ -14,6 +14,7 @@ export type Profile = {
   phone: string;
   active: boolean;
   access_ends_on: string | null;
+  email_requests?: boolean; // request emails on (default) or off
   created_at: string;
 };
 
@@ -72,6 +73,7 @@ export type DocType = {
   raised_by: 'company' | 'jak';
   review_kind: ReviewKind;
   jak_review_kind: ReviewKind | null; // set when JAK may also send this type to a company
+  internal_only?: boolean; // JAK-to-JAK documents (progress reports): JAK's own company, hidden from outside users
   sort: number;
   active: boolean;
 };

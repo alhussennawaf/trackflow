@@ -35,12 +35,15 @@ export function DocumentNew() {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const types = useMemo(
-    () => ref.data?.docTypes.filter((t) => t.page === page && (isInternal || t.raised_by === 'company')) ?? [],
+    () => ref.data?.docTypes.filter((t) => t.page === page && (isInternal || (t.raised_by === 'company' && !t.internal_only))) ?? [],
     [ref.data, page, isInternal],
   );
   const type = types.find((t) => t.code === f.doc_type);
   const project = ref.data?.projects.find((p) => p.id === f.project_id);
   const company = ref.data?.companies.find((c) => c.id === f.company_id);
+  // JAK-to-JAK types (progress reports) always belong to JAK's own company
+  const jakId = ref.data?.companies.filter((c) => c.kind === 'internal').sort((a, b) => a.code.localeCompare(b.code))[0]?.id ?? '';
+  const isInternalOnly = (code: string) => !!ref.data?.docTypes.find((t) => t.code === code)?.internal_only;
   const subTrades = ref.data?.subTrades.filter((s) => s.trade_code === f.trade_code && s.active) ?? [];
   const levels = ref.data?.levels.filter((l) => l.active && (l.project_id === null || l.project_id === f.project_id)) ?? [];
   const twoWay = isInternal && type?.raised_by === 'company' && !!type.jak_review_kind;
@@ -107,7 +110,8 @@ export function DocumentNew() {
               options={ref.data.projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
           </Field>
           <Field label="Document type">
-            <SearchSelect id="new-type" value={f.doc_type} placeholder="Choose a type" onChange={(v) => setF((x) => ({ ...x, doc_type: v }))}
+            <SearchSelect id="new-type" value={f.doc_type} placeholder="Choose a type"
+              onChange={(v) => setF((x) => ({ ...x, doc_type: v, company_id: isInternalOnly(v) ? jakId : isInternalOnly(x.doc_type) ? '' : x.company_id }))}
               options={types.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}`, group: t.family }))} />
           </Field>
           {twoWay && (
@@ -120,7 +124,11 @@ export function DocumentNew() {
               </label>
             </div>
           )}
-          {isInternal ? (
+          {isInternal && type?.internal_only ? (
+            <Field label="Company" hint="Internal report: JAK to JAK. Contractors don't see it; a JAK project manager reviews it.">
+              <input id="new-company" value={`${company?.code ?? ''} · ${company?.name ?? ''}`} disabled />
+            </Field>
+          ) : isInternal ? (
             <Field label={sentByJak ? 'To company' : 'Company'}
               hint={sentByJak ? 'The company that must answer. They are notified when you submit.'
                 : type?.raised_by === 'jak' ? 'The company this is issued to. Use JAK for documents addressed to all.'

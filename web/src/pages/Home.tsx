@@ -1,22 +1,21 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { DocTable } from '../components/DocTable';
-import { BarList, PROGRESS_TYPES, ReportsDue, WeeklyChart } from '../components/HomeCharts';
+import { BarList, ReportsDue, WeeklyChart } from '../components/HomeCharts';
 import { SearchSelect } from '../components/SearchSelect';
 import { Empty, ErrorBox, Loading, Page, Pill } from '../components/ui';
-import { byId, useDocuments, useProgressReports, useRefData } from '../lib/api';
+import { byId, useDocuments, useRefData, useReportStatus } from '../lib/api';
 import { isOverdue, STATUS } from '../lib/labels';
 import type { DocStatus } from '../lib/types';
 import { waitingOnMe } from '../lib/workflow';
 
 const OPEN: DocStatus[] = ['submitted', 'under_review', 'responded', 'returned', 'on_hold', 'revise_resubmit'];
-const PROGRESS_CODES = PROGRESS_TYPES.map((t) => t.code);
 
 export function Home() {
   const { profile, isInternal, isManager, isFinance } = useAuth();
   const ref = useRefData();
   const docs = useDocuments({ status: 'current' }, ref.data?.docTypes);
-  const reports = useProgressReports(PROGRESS_CODES);
+  const reports = useReportStatus(isInternal);
   const [sp, setSp] = useSearchParams();
   const projectId = sp.get('project') ?? '';
   if (ref.isLoading || docs.isLoading) return <Loading />;
@@ -51,15 +50,6 @@ export function Home() {
     .map(([name, f]) => ({ key: name, label: name, value: f.n, to: withProject(`/${f.page}?status=open`) }));
   const statusRows = OPEN.map((s) => ({ key: s, label: <Pill tone={STATUS[s].tone}>{STATUS[s].label}</Pill>, value: open.filter((d) => d.status === s).length }))
     .filter((r) => r.value > 0);
-
-  // every company (other than JAK) with documents on the project(s) in view
-  const pairs = [...new Map(
-    [...all, ...inProject(reports.data ?? [])]
-      .filter((d) => byId(ref.data!.companies, d.company_id)?.kind !== 'internal')
-      .map((d) => [`${d.project_id}|${d.company_id}`, { project_id: d.project_id, company_id: d.company_id }]),
-  ).values()].sort((a, b) =>
-    (byId(ref.data!.projects, a.project_id)?.code ?? '').localeCompare(byId(ref.data!.projects, b.project_id)?.code ?? '')
-    || (byId(ref.data!.companies, a.company_id)?.code ?? '').localeCompare(byId(ref.data!.companies, b.company_id)?.code ?? ''));
 
   const project = byId(ref.data.projects, projectId);
   return (
@@ -105,11 +95,14 @@ export function Home() {
         </section>
       </div>
 
-      <section className="block">
-        <h2>Progress reports</h2>
-        <p className="muted">When each company last submitted each kind of progress report. Late means none since the last working day (daily), 7 days (weekly), a month, 3 months or a year. Click a cell to see those reports.</p>
-        {reports.isLoading ? <Loading /> : <ReportsDue latest={reports.data ?? []} pairs={pairs} ref={ref.data} />}
-      </section>
+      {isInternal && (
+        <section className="block">
+          <h2>Progress reports</h2>
+          <p className="muted">JAK's internal reports, by each project's policy. Late means the last deadline passed with nothing submitted; the responsible engineers are reminded by email every working day until one is in. Click a cell to see those reports.</p>
+          {reports.isLoading ? <Loading /> : reports.error ? <ErrorBox error={reports.error} />
+            : <ReportsDue rows={inProject(reports.data ?? [])} ref={ref.data} />}
+        </section>
+      )}
 
       {unassigned.length > 0 && (
         <section className="block">

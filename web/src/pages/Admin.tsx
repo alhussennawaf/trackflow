@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { ReportPolicy } from '../components/ReportPolicy';
 import { Empty, Field, Loading, Modal, Page, Pill, useToast } from '../components/ui';
 import { sharepoint, useAction, useOrgSettings, useRefData } from '../lib/api';
 import { fmtDate, PROJECT_STATUS, ROLE_LABEL } from '../lib/labels';
@@ -130,6 +131,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
           </div>
         </fieldset>
       )}
+      {project && <ReportPolicy projectId={project.id} />}
     </Modal>
   );
 }

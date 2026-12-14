@@ -388,3 +388,13 @@ a.bar-row:hover { background: var(--surface-2); text-decoration: none; }
 .reports-due td { white-space: nowrap; }
 .due-cell { text-decoration: none; }
 @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+
+/* email switch in the bell, progress-report policy (components/ReportPolicy.tsx) */
+.bell-email { display: flex; gap: 8px; align-items: flex-start; padding: 8px 14px; font-size: 0.82rem; color: var(--muted); border-bottom: 1px solid var(--line); cursor: pointer; }
+.bell-email input { width: auto; min-height: 0; margin-top: 2px; }
+.report-policy .policy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 4px 0; }
+.report-policy .policy-row .check { min-width: 11rem; }
+.policy-when { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.88rem; color: var(--muted); }
+.policy-when select, .policy-when input { width: auto; min-height: 32px; padding: 4px 8px; }
+.policy-sub { margin: 12px 0 4px; }
+.reports-due td.wrap { white-space: normal; min-width: 9rem; }

@@ -69,15 +69,67 @@ export function useDocuments(f: DocFilter, types: DocType[] | undefined) {
   });
 }
 
-// Submitted progress reports, newest first: enough to tell when each company last sent each kind.
-export function useProgressReports(codes: readonly string[]) {
+// ------------------------------------------------------------------ progress-report policy (JAK staff)
+
+export type ReportState = 'late' | 'due_today' | 'done' | 'ok';
+export type ReportStatus = {
+  project_id: string; doc_type: string; due_day: number; due_time: string;
+  last_deadline: string | null; next_deadline: string | null; last_submitted: string | null;
+  state: ReportState; engineers: string[];
+};
+export type ReportSchedule = { project_id: string; doc_type: string; due_day: number; due_time: string };
+
+// Where each required progress report stands, for the projects the person can see.
+export function useReportStatus(enabled: boolean) {
   return useQuery({
-    queryKey: ['progress-reports', codes],
-    queryFn: async () =>
-      must(await supabase.from('documents').select('project_id, company_id, doc_type, submitted_at')
-        .in('doc_type', codes as string[]).not('submitted_at', 'is', null)
-        .order('submitted_at', { ascending: false }).limit(2000)) as { project_id: string; company_id: string; doc_type: string; submitted_at: string }[],
+    queryKey: ['report-status'],
+    enabled,
+    queryFn: async () => must(await supabase.rpc('report_status', { p_project: null })) as ReportStatus[],
   });
+}
+
+export function useReportPolicy(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['report-policy', projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const [schedules, engineers] = await Promise.all([
+        supabase.from('report_schedules').select('project_id, doc_type, due_day, due_time').eq('project_id', projectId!).then(must),
+        supabase.from('report_engineers').select('profile_id').eq('project_id', projectId!).order('created_at').then(must),
+      ]);
+      return { schedules: schedules as ReportSchedule[], engineers: (engineers as { profile_id: string }[]).map((e) => e.profile_id) };
+    },
+  });
+}
+
+const POLICY_KEYS = (projectId: string) => [['report-policy', projectId], ['report-status']];
+
+export function useSaveSchedule(projectId: string) {
+  return useAction(async (s: { doc_type: string; required: boolean; due_day: number; due_time: string }) => {
+    if (!s.required) return must(await supabase.from('report_schedules').delete().eq('project_id', projectId).eq('doc_type', s.doc_type));
+    return must(await supabase.from('report_schedules')
+      .upsert({ project_id: projectId, doc_type: s.doc_type, due_day: s.due_day, due_time: s.due_time }, { onConflict: 'project_id,doc_type' }));
+  }, POLICY_KEYS(projectId));
+}
+
+export function useSetEngineer(projectId: string) {
+  return useAction(async (e: { profile_id: string; on: boolean }) => must(e.on
+    ? await supabase.from('report_engineers').insert({ project_id: projectId, profile_id: e.profile_id })
+    : await supabase.from('report_engineers').delete().eq('project_id', projectId).eq('profile_id', e.profile_id)), POLICY_KEYS(projectId));
+}
+
+// ------------------------------------------------------------------ email preference
+
+export function useEmailPref(userId: string | undefined) {
+  return useQuery({
+    queryKey: ['email-pref', userId],
+    enabled: !!userId,
+    queryFn: async () => (must(await supabase.from('profiles').select('email_requests').eq('id', userId!).single()) as { email_requests: boolean }).email_requests,
+  });
+}
+
+export function useSetEmailPref(userId: string | undefined) {
+  return useAction(async (on: boolean) => must(await supabase.rpc('set_email_requests', { p_on: on })), [['email-pref', userId ?? '']]);
 }
 
 export function useDocument(id: string | undefined) {
