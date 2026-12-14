@@ -353,3 +353,7 @@ a.stat:hover { border-color: var(--line-strong); text-decoration: none; }
 .ss-option.on { color: var(--accent); font-weight: 600; }
 .ss-none { padding: 8px 10px; }
 .filters .ss { width: auto; flex: 0 1 260px; }
+.file-list li { flex-wrap: wrap; }
+.file-move { flex: 1 0 100%; display: flex; gap: 8px; align-items: center; padding: 4px 0 2px; }
+.file-move .ss { flex: 1; }
+.small-btn { min-height: 30px; padding: 0 10px; font-size: 0.85rem; }

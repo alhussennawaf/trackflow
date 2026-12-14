@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthProvider';
 import { Files } from '../components/Files';
 import { Empty, Loading, Page, useToast } from '../components/ui';
-import { createFolder, deleteFolder, useFiles, useProjectFolders, useRefData } from '../lib/api';
+import { createFolder, deleteFolder, renameFolder, useFiles, useProjectFolders, useRefData } from '../lib/api';
 import { errorText } from '../lib/supabase';
 
 // Every project starts with these; staff add subfolders (and more top-level folders) as they need them.
@@ -43,6 +43,8 @@ export function FilesPage() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState<string | null>(null); // parent path of the folder being added ('' = top level)
   const [name, setName] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState('');
   const pid = projectId || ref.data?.projects[0]?.id || '';
   const files = useFiles({ projectId: pid });
   const made = useProjectFolders(pid, isInternal);
@@ -60,10 +62,11 @@ export function FilesPage() {
   const toggle = (path: string) => setOpen((s) => { const n = new Set(s); if (n.has(path)) n.delete(path); else n.add(path); return n; });
   const select = (path: string) => {
     setFolder(path);
+    setRenaming(false);
     // show the folder and everything above it
     setOpen((s) => { const n = new Set(s); path.split('/').forEach((_, i, a) => n.add(a.slice(0, i + 1).join('/'))); return n; });
   };
-  const switchProject = (id: string) => { setProjectId(id); setFolder('Drawings'); setOpen(new Set()); setAdding(null); };
+  const switchProject = (id: string) => { setProjectId(id); setFolder('Drawings'); setOpen(new Set()); setAdding(null); setRenaming(false); };
 
   const startAdding = (parent: string) => { setAdding(parent); setName(''); };
   const add = async (e: FormEvent) => {
@@ -80,6 +83,28 @@ export function FilesPage() {
       select(path);
     } catch (err) { toast(errorText(err), 'bad'); }
   };
+
+  const canRename = isManager && !DEFAULT_FOLDERS.includes(current.path);
+  const rename = async (e: FormEvent) => {
+    e.preventDefault();
+    const n = newName.trim().replace(/\s+/g, ' ');
+    if (!n || n === current.name) { setRenaming(false); return; }
+    if (BAD_NAME.test(n)) { toast('A folder name cannot contain " * : < > ? / \\ | # %', 'bad'); return; }
+    const parent = parentOf(current.path);
+    const to = parent ? `${parent}/${n}` : n;
+    try {
+      const warning = await renameFolder({ project_id: pid, from: current.path, to });
+      await Promise.all([qc.invalidateQueries({ queryKey: ['project-folders', pid] }), qc.invalidateQueries({ queryKey: ['files'] })]);
+      setRenaming(false);
+      select(to);
+      toast(warning ?? 'Folder renamed', warning ? 'bad' : undefined);
+    } catch (err) { toast(errorText(err), 'bad'); }
+  };
+
+  // every folder, for the Move picker
+  const allFolders: { value: string; label: string }[] = [];
+  const walk = (ns: Node[]) => ns.forEach((n) => { allFolders.push({ value: n.path, label: n.path.split('/').join(' › ') }); walk(n.children); });
+  walk(tree);
 
   const madeHere = made.data?.find((f) => f.path === current.path);
   const canRemove = isManager && !!madeHere && current.children.length === 0 && count(current.path) === 0;
@@ -143,9 +168,17 @@ export function FilesPage() {
             </h2>
             <div className="row gap wrap">
               {isInternal && adding !== current.path && <button className="btn" onClick={() => startAdding(current.path)}>+ New subfolder</button>}
+              {canRename && !renaming && <button className="btn ghost" onClick={() => { setRenaming(true); setNewName(current.name); }}>Rename</button>}
               {canRemove && <button className="btn ghost danger" onClick={remove}>Delete folder</button>}
             </div>
           </div>
+          {renaming && (
+            <form className="folder-new" onSubmit={rename}>
+              <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={100} aria-label="New folder name" />
+              <button className="btn primary" disabled={!newName.trim()}>Rename</button>
+              <button type="button" className="btn ghost" onClick={() => setRenaming(false)}>Cancel</button>
+            </form>
+          )}
           {isInternal && adding === current.path && newFolderForm}
           {current.children.length > 0 && (
             <ul className="subfolders">
@@ -155,6 +188,7 @@ export function FilesPage() {
             </ul>
           )}
           <Files key={`${pid}-${current.path}`} owner={{ project_id: pid }} folder={current.path} canUpload={isInternal} canDelete={isManager}
+            moveTo={isInternal ? allFolders : undefined}
             empty={current.children.length ? 'No files directly in this folder.' : isInternal ? 'No files in this folder yet.' : 'Nothing has been shared with your company in this folder.'} />
         </section>
       </div>

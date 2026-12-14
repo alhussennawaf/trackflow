@@ -1,21 +1,23 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { byId, deleteFile, openFile, uploadFile, useFiles, useRefData } from '../lib/api';
+import { byId, deleteFile, moveFile, openFile, uploadFile, useFiles, useRefData } from '../lib/api';
 import { fmtDateTime, fmtSize } from '../lib/labels';
 import { errorText } from '../lib/supabase';
 import type { FileRow } from '../lib/types';
 import { useQueryClient } from '@tanstack/react-query';
+import { SearchSelect, type Option } from './SearchSelect';
 import { Loading, Pill, useToast } from './ui';
 
 type Owner = { document_id?: string; project_id?: string; company_id?: string };
 
 // File list with upload, open and delete. Project files also carry who besides JAK may see them.
-export function Files({ owner, canUpload, canDelete, folder, visibilityPicker, empty }: {
+export function Files({ owner, canUpload, canDelete, folder, visibilityPicker, empty, moveTo }: {
   owner: Owner;
   canUpload: boolean;
   canDelete: boolean;
   folder?: string;
   visibilityPicker?: ReactNode;
   empty?: string;
+  moveTo?: Option[]; // folders a file here can be moved to (project files, JAK staff only)
 }) {
   const ref = useRefData();
   const filter = { documentId: owner.document_id, projectId: owner.project_id, companyId: owner.company_id };
@@ -24,6 +26,15 @@ export function Files({ owner, canUpload, canDelete, folder, visibilityPicker, e
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [moving, setMoving] = useState<string | null>(null);
+  const move = async (f: FileRow, to: string) => {
+    try {
+      const warning = await moveFile(f, to);
+      toast(warning ?? `Moved to ${to.split('/').join(' › ')}`, warning ? 'bad' : undefined);
+    } catch (e) { toast(errorText(e), 'bad'); }
+    setMoving(null);
+    qc.invalidateQueries({ queryKey: ['files'] });
+  };
   const [vis, setVis] = useState<{ visibility: FileRow['visibility']; shared_company_id: string | null }>({ visibility: 'internal', shared_company_id: null });
 
   const list = (files.data ?? []).filter((f) => folder === undefined || f.folder === folder);
@@ -64,11 +75,21 @@ export function Files({ owner, canUpload, canDelete, folder, visibilityPicker, e
                   {f.visibility === 'internal' ? 'JAK only' : f.visibility === 'all_companies' ? 'All companies' : byId(ref.data?.companies, f.shared_company_id)?.code ?? 'One company'}
                 </Pill>
               )}
+              {moveTo && (
+                <button className="btn ghost small-btn" onClick={() => setMoving(moving === f.id ? null : f.id)} aria-expanded={moving === f.id}>Move</button>
+              )}
               {canDelete && (
                 <button className="icon-btn" aria-label={`Delete ${f.name}`} title="Delete"
                   onClick={() => window.confirm(`Delete ${f.name}?`) && deleteFile(f).then(() => qc.invalidateQueries({ queryKey: ['files'] }), (e) => toast(errorText(e), 'bad'))}>
                   ×
                 </button>
+              )}
+              {moving === f.id && moveTo && (
+                <div className="file-move">
+                  <SearchSelect value="" placeholder="Choose the folder to move it to" onChange={(to) => move(f, to)}
+                    options={moveTo.filter((o) => o.value !== f.folder)} ariaLabel={`Move ${f.name} to`} />
+                  <button className="btn ghost" onClick={() => setMoving(null)}>Cancel</button>
+                </div>
               )}
             </li>
           ))}

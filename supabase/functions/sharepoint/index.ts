@@ -219,6 +219,46 @@ const actions: Record<string, (c: Ctx) => Promise<unknown>> = {
     return { ok: true };
   },
 
+  // After a file moved to another folder in the app: put its SharePoint item in the matching folder.
+  async 'sync-file'(c) {
+    if ((await myProfile(c)).kind !== 'internal') fail(403, 'Staff only');
+    const f = await visibleFile(c);
+    if (f.store !== 'sharepoint' || !f.sp_item_id) return { ok: true };
+    const parent = await ensureFolder(await fileFolder(c, f.id));
+    const item = await graph<Item>(`${DRIVE}/items/${f.sp_item_id}?$select=id,parentReference`, {}, true);
+    if (!item) fail(404, 'The file is no longer in SharePoint');
+    if (item!.parentReference?.id !== parent) {
+      await graph(`${DRIVE}/items/${f.sp_item_id}?@microsoft.graph.conflictBehavior=rename`, {
+        method: 'PATCH', body: JSON.stringify({ parentReference: { id: parent } }),
+      });
+    }
+    return { ok: true };
+  },
+
+  // After a project folder was renamed in the app: rename the SharePoint folder too (its files go with it).
+  async 'rename-folder'(c) {
+    const me = await myProfile(c);
+    if (me.kind !== 'internal' || !['admin', 'manager'].includes(me.role)) fail(403, 'Managers only');
+    const id = str(c.body.project_id, 'project_id');
+    const from = str(c.body.from, 'from');
+    const to = str(c.body.to, 'to');
+    const parentOf = (p: string) => p.split('/').slice(0, -1).join('/');
+    if (parentOf(from) !== parentOf(to)) fail(400, 'Only the folder name can change');
+    // only follow a rename the database has already made
+    const { data: now } = await c.user.from('project_folders').select('path').eq('project_id', id).in('path', [from, to]);
+    const paths = (now ?? []).map((r: { path: string }) => r.path);
+    if (!paths.includes(to) || paths.includes(from)) fail(409, 'Rename the folder in the app first');
+    const { data } = await c.svc.rpc('sp_project_folder', { p_project: id });
+    const base = [...(data as string[]), '01 Project files'];
+    const at = (p: string) => `${DRIVE}/root:/${enc([...base, ...p.split('/').map(spName)])}?$select=id`;
+    const old = await graph<Item>(at(from), {}, true);
+    if (!old) return { ok: true }; // never created in SharePoint: it will be made with the new name
+    if (await graph<Item>(at(to), {}, true)) return { ok: true, note: 'A SharePoint folder with the new name already exists' };
+    await graph(`${DRIVE}/items/${old.id}`, { method: 'PATCH', body: JSON.stringify({ name: spName(to.split('/').pop()!) }) });
+    folderIds.clear(); // cached folder ids under the old name are stale
+    return { ok: true };
+  },
+
   async ping(c) {
     if ((await myProfile(c)).role !== 'admin') fail(403, 'Admins only');
     const site = await graph<{ displayName: string; webUrl: string }>(`/sites/${MS.site}?$select=displayName,webUrl`);
@@ -293,6 +333,7 @@ Deno.serve(async (req) => {
 
   try {
     if (req.method !== 'POST') fail(405, 'Use POST');
+    folderIds.clear(); // folders can be renamed between requests, so only trust ids found in this one
     const auth = req.headers.get('Authorization') ?? fail(401, 'Sign in first');
     const user = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: u } = await user.auth.getUser(auth.replace(/^Bearer /i, ''));

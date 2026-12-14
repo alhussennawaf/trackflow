@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { must, supabase } from './supabase';
+import { errorText, must, supabase } from './supabase';
 import type {
   Comment, Company, Doc, DocType, FileRow, Invitation, Level, Member, Notice, OrgSettings, Profile, Project, Revisable, Risk,
   SubTrade, Task, Trade, Transition,
@@ -125,6 +125,21 @@ export async function createFolder(a: { project_id: string; path: string }) {
 
 export async function deleteFolder(id: string) {
   must(await supabase.from('project_folders').delete().eq('id', id));
+}
+
+// Renames in the app, then in SharePoint. Returns a warning if only the app could be changed.
+export async function renameFolder(a: { project_id: string; from: string; to: string }): Promise<string | null> {
+  must(await supabase.rpc('rename_project_folder', { p_project: a.project_id, p_from: a.from, p_to: a.to }));
+  try { await sharepoint('rename-folder', a); return null; }
+  catch (e) { return `Renamed in the app, but the SharePoint folder kept its old name (${errorText(e)}). Files still open normally.`; }
+}
+
+// Moves a project file to another folder, then moves it in SharePoint too.
+export async function moveFile(f: FileRow, folder: string): Promise<string | null> {
+  must(await supabase.rpc('move_file', { p_file: f.id, p_folder: folder }));
+  if (f.store !== 'sharepoint') return null;
+  try { await sharepoint('sync-file', { file_id: f.id }); return null; }
+  catch (e) { return `Moved in the app, but not in SharePoint (${errorText(e)}). The file still opens normally.`; }
 }
 
 export function useOrgSettings() {
