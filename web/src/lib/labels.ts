@@ -17,6 +17,7 @@ export const STATUS: Record<DocStatus, { label: string; tone: Tone }> = {
   paid: { label: 'Paid', tone: 'good' },
   closed: { label: 'Closed', tone: 'neutral' },
   superseded: { label: 'Superseded', tone: 'neutral' },
+  cancelled: { label: 'Cancelled', tone: 'neutral' },
 };
 
 // What the action button says for each target status.
@@ -42,13 +43,12 @@ export const INSPECTION_LABEL: Partial<Record<DocStatus, string>> = {
 };
 
 export const OPEN_STATUSES: DocStatus[] = ['submitted', 'under_review', 'responded', 'returned', 'on_hold'];
-export const DONE_STATUSES: DocStatus[] = ['approved', 'approved_as_noted', 'replied', 'paid', 'closed', 'rejected'];
+export const DONE_STATUSES: DocStatus[] = ['approved', 'approved_as_noted', 'replied', 'paid', 'closed', 'rejected', 'cancelled'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Administrator',
   manager: 'Project manager',
-  engineer: 'Engineer',
-  employee: 'Employee',
+  employee: 'Staff (engineer / employee)',
   accountant: 'Accountant / finance',
   external: 'External user',
 };

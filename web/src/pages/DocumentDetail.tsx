@@ -12,7 +12,7 @@ import { canRevise, docKind, docTypeName, nextSteps } from '../lib/workflow';
 export function DocumentDetail() {
   const { id } = useParams();
   const auth = useAuth();
-  const { profile, isInternal, isManager, isFinance } = auth;
+  const { profile, isInternal, isManager, isFinance, isAdmin } = auth;
   const ref = useRefData();
   const doc = useDocument(id);
   const toast = useToast();
@@ -20,6 +20,7 @@ export function DocumentDetail() {
   const [reply, setReply] = useState('');
   const [editing, setEditing] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const refresh = [['document', id ?? ''], ['documents'], ['revisions'], ['comments', id ?? ''], ['notices']];
 
   const act = useAction(rpc.act, refresh);
@@ -77,6 +78,9 @@ export function DocumentDetail() {
               onClick={() => revise.mutateAsync(d.id).then((x) => { toast(`Revision ${x.revision} started as a draft`); navigate(`/documents/${x.id}`); }, (e) => toast(errorText(e), 'bad'))}>
               Start revision {d.revision + 1}
             </button>
+          )}
+          {isAdmin && !['draft', 'superseded', 'cancelled'].includes(d.status) && (
+            <button className="btn bad" onClick={() => setCancelling(true)}>Cancel document</button>
           )}
         </>
       }
@@ -163,7 +167,7 @@ export function DocumentDetail() {
               <KV k="Reply due"><span className={isOverdue(d.due_date, d.status) ? 'overdue' : ''}>{fmtDate(d.due_date)}</span></KV>
               <KV k="JAK reviewer">
                 {reviewer?.full_name || reviewer?.email || (isInternal ? <span className="muted">Not assigned</span> : 'JAK')}
-                {isManager && !isDraft && !['closed', 'superseded'].includes(d.status) && (
+                {isManager && !isDraft && !['closed', 'superseded', 'cancelled'].includes(d.status) && (
                   <button className="link" onClick={() => setAssigning(true)}>{reviewer ? 'Change' : 'Assign'}</button>
                 )}
               </KV>
@@ -182,6 +186,7 @@ export function DocumentDetail() {
 
       {editing && <EditDraft doc={d} onClose={() => setEditing(false)} />}
       {assigning && <AssignReviewer doc={d} onClose={() => setAssigning(false)} />}
+      {cancelling && <CancelDocument doc={d} onClose={() => setCancelling(false)} />}
     </Page>
   );
 }
@@ -333,6 +338,28 @@ function AssignReviewer({ doc, onClose }: { doc: Doc; onClose: () => void }) {
         </select>
       </Field>
       <Field label="Reply due"><input id="assign-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+    </Modal>
+  );
+}
+
+function CancelDocument({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const toast = useToast();
+  const [reason, setReason] = useState('');
+  const cancel = useAction(rpc.cancel, [['document', doc.id], ['documents'], ['comments', doc.id], ['notices']]);
+  return (
+    <Modal open title={`Cancel ${doc.ref ?? 'document'}`} onClose={onClose} footer={
+      <>
+        <button className="btn ghost" onClick={onClose}>Keep it</button>
+        <button className="btn bad" disabled={!reason.trim() || cancel.isPending}
+          onClick={() => cancel.mutateAsync({ id: doc.id, reason }).then(() => { toast(`${doc.ref}: cancelled`); onClose(); }, (e) => toast(errorText(e), 'bad'))}>
+          {cancel.isPending ? 'Cancelling…' : 'Cancel document'}
+        </button>
+      </>
+    }>
+      <p className="muted">The document keeps its number but is closed for good: no further review or revision. The sender, the reviewer and the company are told, and the reason is posted as a comment the company can see.</p>
+      <Field label="Reason" wide>
+        <textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+      </Field>
     </Modal>
   );
 }

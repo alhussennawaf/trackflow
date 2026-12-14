@@ -1,7 +1,7 @@
 // Row shapes of the backend tables (supabase/migrations).
 
 export type Kind = 'internal' | 'external';
-export type Role = 'admin' | 'manager' | 'engineer' | 'employee' | 'accountant' | 'external';
+export type Role = 'admin' | 'manager' | 'employee' | 'accountant' | 'external';
 
 export type Profile = {
   id: string;
@@ -83,7 +83,7 @@ export type Revisable = { review_kind: ReviewKind; status: string };
 
 export type DocStatus =
   | 'draft' | 'submitted' | 'under_review' | 'approved' | 'approved_as_noted' | 'revise_resubmit' | 'rejected'
-  | 'replied' | 'responded' | 'returned' | 'on_hold' | 'paid' | 'closed' | 'superseded';
+  | 'replied' | 'responded' | 'returned' | 'on_hold' | 'paid' | 'closed' | 'superseded' | 'cancelled';
 
 export type Doc = {
   id: string;

@@ -60,7 +60,7 @@ export function useDocuments(f: DocFilter, types: DocType[] | undefined) {
       if (f.type) q = q.eq('doc_type', f.type);
       if (f.status === 'open') q = q.in('status', ['submitted', 'under_review', 'responded', 'returned', 'on_hold', 'revise_resubmit']);
       else if (f.status === 'drafts') q = q.eq('status', 'draft');
-      else if (f.status === 'done') q = q.in('status', ['approved', 'approved_as_noted', 'replied', 'paid', 'closed', 'rejected']);
+      else if (f.status === 'done') q = q.in('status', ['approved', 'approved_as_noted', 'replied', 'paid', 'closed', 'rejected', 'cancelled']);
       else if (f.status === 'all') { /* everything, including superseded revisions */ }
       else q = q.neq('status', 'superseded');
       if (f.q) q = q.or(`ref.ilike.%${f.q}%,title.ilike.%${f.q}%`);
@@ -394,6 +394,8 @@ export const rpc = {
   assign: async (a: { id: string; reviewer: string; due: string | null }) =>
     must(await supabase.rpc('assign_reviewer', { p_id: a.id, p_reviewer: a.reviewer, p_due: a.due })) as Doc,
   newRevision: async (id: string) => must(await supabase.rpc('new_revision', { p_id: id })) as Doc,
+  cancel: async (a: { id: string; reason: string }) =>
+    must(await supabase.rpc('cancel_document', { p_id: a.id, p_reason: a.reason })) as Doc,
   invite: async (a: { email: string; company: string; name: string; projects: string[]; ends: string }) =>
     must(
       await supabase.rpc('invite_external', { p_email: a.email, p_company: a.company, p_name: a.name, p_projects: a.projects, p_ends: a.ends }),

@@ -159,7 +159,7 @@ function People({ canEdit }: { canEdit: boolean }) {
                   {canEdit && p.id !== profile?.id ? (
                     <select aria-label={`Role of ${p.full_name || p.email}`} value={p.role}
                       onChange={(e) => save.mutateAsync({ id: p.id, patch: { role: e.target.value as Role } }).then(() => toast('Role updated'), (er) => toast(errorText(er), 'bad'))}>
-                      {(['admin', 'manager', 'engineer', 'employee', 'accountant'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                      {(['admin', 'manager', 'employee', 'accountant'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                     </select>
                   ) : ROLE_LABEL[p.role]}
                 </td>
