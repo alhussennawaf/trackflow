@@ -69,6 +69,17 @@ export function useDocuments(f: DocFilter, types: DocType[] | undefined) {
   });
 }
 
+// Submitted progress reports, newest first: enough to tell when each company last sent each kind.
+export function useProgressReports(codes: readonly string[]) {
+  return useQuery({
+    queryKey: ['progress-reports', codes],
+    queryFn: async () =>
+      must(await supabase.from('documents').select('project_id, company_id, doc_type, submitted_at')
+        .in('doc_type', codes as string[]).not('submitted_at', 'is', null)
+        .order('submitted_at', { ascending: false }).limit(2000)) as { project_id: string; company_id: string; doc_type: string; submitted_at: string }[],
+  });
+}
+
 export function useDocument(id: string | undefined) {
   return useQuery({
     queryKey: ['document', id],
