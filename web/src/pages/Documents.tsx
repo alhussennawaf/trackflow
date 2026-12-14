@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { DocTable } from '../components/DocTable';
+import { SearchSelect } from '../components/SearchSelect';
 import { Empty, ErrorBox, Loading, Page } from '../components/ui';
 import { useDocuments, useRefData } from '../lib/api';
 
@@ -25,7 +26,6 @@ export function Documents({ page }: { page: 'requests' | 'reports' }) {
   };
 
   const types = ref.data?.docTypes.filter((t) => t.page === page) ?? [];
-  const families = [...new Set(types.map((t) => t.family))];
   const canCreate = isInternal || types.some((t) => t.raised_by === 'company');
 
   return (
@@ -33,23 +33,15 @@ export function Documents({ page }: { page: 'requests' | 'reports' }) {
       title={page === 'requests' ? 'Requests' : 'Reports'}
       subtitle={page === 'requests'
         ? 'Submittals, inspection requests, RFIs, instructions and commercial documents.'
-        : isInternal ? 'Reports and non-conformance reports (NCRs).' : 'Your reports, and NCRs raised against your company.'}
+        : isInternal ? 'Daily, weekly, monthly, quarterly and yearly progress reports, other reports and NCRs.' : 'Your progress reports and other reports, and NCRs raised against your company.'}
       actions={canCreate && <Link className="btn primary" to={`/documents/new?page=${page}`}>New {page === 'requests' ? 'request' : 'report'}</Link>}
     >
       <div className="filters">
         <input id="doc-search" type="search" placeholder="Search reference or title" value={f.q} onChange={(e) => set('q', e.target.value)} />
-        <select id="doc-project" value={f.projectId} onChange={(e) => set('project', e.target.value)} aria-label="Project">
-          <option value="">All projects</option>
-          {ref.data?.projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-        </select>
-        <select id="doc-type" value={f.type} onChange={(e) => set('type', e.target.value)} aria-label="Document type">
-          <option value="">All types</option>
-          {families.map((fam) => (
-            <optgroup key={fam} label={fam}>
-              {types.filter((t) => t.family === fam).map((t) => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}
-            </optgroup>
-          ))}
-        </select>
+        <SearchSelect id="doc-project" ariaLabel="Project" value={f.projectId} onChange={(v) => set('project', v)} placeholder="All projects" emptyOption="All projects"
+          options={(ref.data?.projects ?? []).map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
+        <SearchSelect id="doc-type" ariaLabel="Document type" value={f.type} onChange={(v) => set('type', v)} placeholder="All types" emptyOption="All types"
+          options={types.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}`, group: t.family }))} />
         <div className="segmented" role="group" aria-label="Status">
           {[['open', 'Open'], ['drafts', 'Drafts'], ['done', 'Completed'], ['', 'All current']].map(([v, l]) => (
             <button key={v} className={f.status === v || (!v && !['open', 'drafts', 'done'].includes(f.status)) ? 'on' : ''} onClick={() => set('status', v || 'current')}>{l}</button>

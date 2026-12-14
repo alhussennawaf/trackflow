@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
+import { SearchSelect } from '../components/SearchSelect';
 import { Field, Loading, Page, useToast } from '../components/ui';
 import { rpc, uploadFile, useOrgSettings, useRefData } from '../lib/api';
 import { errorText, must, supabase } from '../lib/supabase';
@@ -37,7 +38,6 @@ export function DocumentNew() {
     () => ref.data?.docTypes.filter((t) => t.page === page && (isInternal || t.raised_by === 'company')) ?? [],
     [ref.data, page, isInternal],
   );
-  const families = [...new Set(types.map((t) => t.family))];
   const type = types.find((t) => t.code === f.doc_type);
   const project = ref.data?.projects.find((p) => p.id === f.project_id);
   const company = ref.data?.companies.find((c) => c.id === f.company_id);
@@ -102,20 +102,13 @@ export function DocumentNew() {
 
         <div className="grid2">
           <Field label="Project">
-            <select id="new-project" required value={f.project_id} onChange={(e) => setF((x) => ({ ...x, project_id: e.target.value, level_code: '' }))}>
-              <option value="">Choose a project</option>
-              {ref.data.projects.map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}
-            </select>
+            <SearchSelect id="new-project" value={f.project_id} placeholder="Choose a project"
+              onChange={(v) => setF((x) => ({ ...x, project_id: v, level_code: '' }))}
+              options={ref.data.projects.map((p) => ({ value: p.id, label: `${p.code} · ${p.name}` }))} />
           </Field>
           <Field label="Document type">
-            <select id="new-type" required value={f.doc_type} onChange={set('doc_type')}>
-              <option value="">Choose a type</option>
-              {families.map((fam) => (
-                <optgroup key={fam} label={fam}>
-                  {types.filter((t) => t.family === fam).map((t) => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}
-                </optgroup>
-              ))}
-            </select>
+            <SearchSelect id="new-type" value={f.doc_type} placeholder="Choose a type" onChange={(v) => setF((x) => ({ ...x, doc_type: v }))}
+              options={types.map((t) => ({ value: t.code, label: `${t.code} · ${t.name}`, group: t.family }))} />
           </Field>
           {twoWay && (
             <div className="field">
@@ -133,31 +126,24 @@ export function DocumentNew() {
                 : type?.raised_by === 'jak' ? 'The company this is issued to. Use JAK for documents addressed to all.'
                 : twoWay ? 'The company this document is from (you raise it on their behalf). To send it to them instead, tick "Send to a contractor".'
                 : 'The company this document is from.'}>
-              <select id="new-company" required value={f.company_id} onChange={set('company_id')}>
-                <option value="">Choose a company</option>
-                {companies.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
-              </select>
+              <SearchSelect id="new-company" value={f.company_id} placeholder="Choose a company" onChange={(v) => setF((x) => ({ ...x, company_id: v }))}
+                options={companies.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` }))} />
             </Field>
           ) : (
             <Field label="Company"><input id="new-company" value={`${company?.code ?? ''} · ${company?.name ?? ''}`} disabled /></Field>
           )}
           <Field label="Level / area">
-            <select id="new-level" required value={f.level_code} onChange={set('level_code')}>
-              <option value="">Choose a level or area</option>
-              {levels.map((l) => <option key={l.id} value={l.code}>{l.code} · {l.name}{l.project_id ? ' (this project)' : ''}</option>)}
-            </select>
+            <SearchSelect id="new-level" value={f.level_code} placeholder="Choose a level or area" onChange={(v) => setF((x) => ({ ...x, level_code: v }))}
+              options={levels.map((l) => ({ value: l.code, label: `${l.code} · ${l.name}${l.project_id ? ' (this project)' : ''}` }))} />
           </Field>
           <Field label="Trade">
-            <select id="new-trade" required value={f.trade_code} onChange={(e) => setF((x) => ({ ...x, trade_code: e.target.value, sub_trade_code: '' }))}>
-              <option value="">Choose a trade</option>
-              {ref.data.trades.filter((t) => t.active).map((t) => <option key={t.code} value={t.code}>{t.code} · {t.name}</option>)}
-            </select>
+            <SearchSelect id="new-trade" value={f.trade_code} placeholder="Choose a trade" onChange={(v) => setF((x) => ({ ...x, trade_code: v, sub_trade_code: '' }))}
+              options={ref.data.trades.filter((t) => t.active).map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }))} />
           </Field>
           <Field label="Sub-trade">
-            <select id="new-subtrade" required value={f.sub_trade_code} onChange={set('sub_trade_code')} disabled={!f.trade_code}>
-              <option value="">{f.trade_code ? 'Choose a sub-trade' : 'Choose a trade first'}</option>
-              {subTrades.map((s) => <option key={s.code} value={s.code}>{s.trade_code}-{s.code} · {s.name}</option>)}
-            </select>
+            <SearchSelect id="new-subtrade" value={f.sub_trade_code} disabled={!f.trade_code} placeholder={f.trade_code ? 'Choose a sub-trade' : 'Choose a trade first'}
+              onChange={(v) => setF((x) => ({ ...x, sub_trade_code: v }))}
+              options={subTrades.map((s) => ({ value: s.code, label: `${s.trade_code}-${s.code} · ${s.name}` }))} />
           </Field>
         </div>
 
