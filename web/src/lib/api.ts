@@ -109,6 +109,24 @@ export function useFiles(filter: { documentId?: string; projectId?: string; comp
   });
 }
 
+// Folders JAK staff created in a project (paths like 'Drawings/Schematic Design - SD/AMEC').
+export function useProjectFolders(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['project-folders', projectId],
+    enabled: enabled && !!projectId,
+    queryFn: async () =>
+      must(await supabase.from('project_folders').select('id, path').eq('project_id', projectId)) as { id: string; path: string }[],
+  });
+}
+
+export async function createFolder(a: { project_id: string; path: string }) {
+  must(await supabase.from('project_folders').insert(a));
+}
+
+export async function deleteFolder(id: string) {
+  must(await supabase.from('project_folders').delete().eq('id', id));
+}
+
 export function useOrgSettings() {
   return useQuery({
     queryKey: ['org-settings'],
