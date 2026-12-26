@@ -19,7 +19,7 @@ export const BUCKETS = [
   { key: 'AB', label: 'AB · Conditional', color: '#0f766e' },
   { key: 'B', label: 'B · Approved as noted', color: '#0369a1' },
   { key: 'E', label: 'E · Informed', color: '#526077' },
-  { key: 'C', label: 'C · Resubmit', color: '#b45309' },
+  { key: 'C', label: 'C · Revise & resubmit', color: '#b45309' },
   { key: 'D', label: 'D · Rejected', color: '#c62828' },
   { key: 'done', label: 'Replied or closed', color: '#6d28d9' },
   { key: 'pending', label: 'Pending', color: '#4f46e5' },
