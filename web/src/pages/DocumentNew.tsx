@@ -50,7 +50,7 @@ export function DocumentNew() {
   const sentByJak = twoWay && f.send_to_company;
   // a document JAK sends must go to an outside company
   const companies = ref.data?.companies.filter((c) => c.active && !(sentByJak && c.kind === 'internal')) ?? [];
-  const preview = [project?.code, f.doc_type, company?.code, f.trade_code, f.sub_trade_code, f.level_code].map((p) => p || '…').join('-') + '-###-0';
+  const preview = [org.data?.company_code || 'JAK', project?.code, f.doc_type, company?.code, f.trade_code, f.sub_trade_code, f.level_code].map((p) => p || '…').join('-') + '-###-0';
 
   if (ref.isLoading || !ref.data) return <Loading />;
   if (!ref.data.projects.length) {

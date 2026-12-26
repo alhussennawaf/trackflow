@@ -141,7 +141,16 @@ export type FileRow = {
   sp_web_url: string | null;
 };
 
-export type OrgSettings = { id: 'org'; file_store: 'supabase' | 'sharepoint' };
+export type OrgSettings = { id: 'org'; file_store: 'supabase' | 'sharepoint'; company_code: string };
+
+export type RosterEntry = {
+  email: string;
+  full_name: string;
+  title: string;
+  role: Exclude<Role, 'external'>;
+  project_ids: string[];
+  created_at: string;
+};
 
 export type Task = {
   id: string;

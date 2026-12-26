@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { ReportPolicy } from '../components/ReportPolicy';
+import { TeamList } from '../components/TeamList';
 import { Empty, Field, Loading, Modal, Page, Pill, useToast } from '../components/ui';
 import { sharepoint, useAction, useOrgSettings, useRefData } from '../lib/api';
 import { fmtDate, PROJECT_STATUS, ROLE_LABEL } from '../lib/labels';
@@ -20,7 +21,7 @@ export function Admin() {
         {isAdmin && <button role="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>Files / SharePoint</button>}
       </div>
       {tab === 'projects' && <Projects />}
-      {tab === 'people' && <People canEdit={isAdmin} />}
+      {tab === 'people' && <><People canEdit={isAdmin} /><TeamList canEdit={isAdmin} /></>}
       {tab === 'codes' && <Codes canEdit={isAdmin} />}
       {tab === 'files' && isAdmin && <FileStorage />}
     </Page>
@@ -52,7 +53,7 @@ function Projects() {
             </tbody>
           </table>
         </div>
-      ) : <Empty title="No projects yet">Create the first project. Its code (e.g. PRJ) starts every reference number.</Empty>}
+      ) : <Empty title="No projects yet">Create the first project. Its code (e.g. PRJ) follows JAK in every reference number.</Empty>}
       {edit && <ProjectForm project={edit === 'new' ? undefined : edit} onClose={() => setEdit(null)} />}
     </section>
   );
@@ -146,7 +147,7 @@ function People({ canEdit }: { canEdit: boolean }) {
   return (
     <section className="block">
       <h2>JAK staff</h2>
-      <p className="muted">Staff appear here after their first sign-in with Microsoft 365. New staff start as Employee.{canEdit ? '' : ' Only administrators can change roles.'}</p>
+      <p className="muted">Staff appear here after their first sign-in with Microsoft 365. Staff on the Team list below get their listed role; anyone else starts as Staff.{canEdit ? '' : ' Only administrators can change roles.'}</p>
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Projects</th><th>Since</th><th>Status</th></tr></thead>
