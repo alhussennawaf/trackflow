@@ -66,13 +66,15 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
   const [f, setF] = useState({
     code: project?.code ?? '', name: project?.name ?? '', client: project?.client ?? '', consultant: project?.consultant ?? '',
     location: project?.location ?? '', status: project?.status ?? 'active', start_date: project?.start_date ?? '', end_date: project?.end_date ?? '',
+    review_days: String(project?.review_days ?? 14),
   });
   const staffNow = ref.data?.members.filter((m) => m.project_id === project?.id).map((m) => m.profile_id)
     .filter((id) => ref.data?.profiles.find((p) => p.id === id)?.kind === 'internal') ?? [];
   const [staff, setStaff] = useState<string[]>(staffNow);
   const [area, setArea] = useState({ code: '', name: '' });
   const save = useAction(async () => {
-    const row = { ...f, code: f.code.trim().toUpperCase(), name: f.name.trim(), start_date: f.start_date || null, end_date: f.end_date || null };
+    const row = { ...f, code: f.code.trim().toUpperCase(), name: f.name.trim(), start_date: f.start_date || null, end_date: f.end_date || null,
+      review_days: Math.min(365, Math.max(1, Math.round(Number(f.review_days) || 14))) };
     const p = project
       ? (must(await supabase.from('projects').update(row).eq('id', project.id).select().single()) as Project)
       : (must(await supabase.from('projects').insert(row).select().single()) as Project);
@@ -95,7 +97,7 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
       </>
     }>
       <div className="grid2">
-        <Field label="Code" hint="2–6 capital letters or digits, e.g. PRJ. Starts every reference number.">
+        <Field label="Code" hint="2–6 capital letters or digits, e.g. PRJ. Comes after JAK in every reference number.">
           <input id="project-code" value={f.code} maxLength={6} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') })} />
         </Field>
         <Field label="Status">
@@ -110,6 +112,9 @@ function ProjectForm({ project, onClose }: { project?: Project; onClose: () => v
         <Field label="Consultant"><input id="project-consultant" value={f.consultant} onChange={set('consultant')} /></Field>
         <Field label="Location"><input id="project-location" value={f.location} onChange={set('location')} /></Field>
         <Field label="Start"><input id="project-start" type="date" value={f.start_date} onChange={set('start_date')} /></Field>
+        <Field label="Review period (days)" hint="When no reply date is chosen, it is set to the submitted date plus these days.">
+          <input id="project-review-days" type="number" min={1} max={365} value={f.review_days} onChange={set('review_days')} />
+        </Field>
       </div>
       <fieldset className="checks">
         <legend>JAK staff on this project</legend>

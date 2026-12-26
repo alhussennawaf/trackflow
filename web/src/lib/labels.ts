@@ -7,7 +7,9 @@ export const STATUS: Record<DocStatus, { label: string; tone: Tone }> = {
   submitted: { label: 'Submitted', tone: 'info' },
   under_review: { label: 'Under review', tone: 'warn' },
   approved: { label: 'Approved · A', tone: 'good' },
+  approved_conditional: { label: 'Approved as noted & conditional · AB', tone: 'good' },
   approved_as_noted: { label: 'Approved as noted · B', tone: 'good' },
+  informed: { label: 'Informed · E', tone: 'neutral' },
   revise_resubmit: { label: 'Revise & resubmit · C', tone: 'bad' },
   rejected: { label: 'Rejected · D', tone: 'bad' },
   replied: { label: 'Replied', tone: 'good' },
@@ -24,7 +26,9 @@ export const STATUS: Record<DocStatus, { label: string; tone: Tone }> = {
 export const ACTION_LABEL: Partial<Record<DocStatus, string>> = {
   under_review: 'Start review',
   approved: 'Approve (A)',
+  approved_conditional: 'Approve as noted & conditional (AB)',
   approved_as_noted: 'Approve as noted (B)',
+  informed: 'Informed (E)',
   revise_resubmit: 'Revise & resubmit (C)',
   rejected: 'Reject (D)',
   replied: 'Send reply',
@@ -38,12 +42,13 @@ export const ACTION_LABEL: Partial<Record<DocStatus, string>> = {
 // Inspection results read better as passed / failed.
 export const INSPECTION_LABEL: Partial<Record<DocStatus, string>> = {
   approved: 'Passed',
+  approved_conditional: 'Passed with conditions',
   approved_as_noted: 'Passed with comments',
   rejected: 'Failed',
 };
 
 export const OPEN_STATUSES: DocStatus[] = ['submitted', 'under_review', 'responded', 'returned', 'on_hold'];
-export const DONE_STATUSES: DocStatus[] = ['approved', 'approved_as_noted', 'replied', 'paid', 'closed', 'rejected', 'cancelled'];
+export const DONE_STATUSES: DocStatus[] = ['approved', 'approved_conditional', 'approved_as_noted', 'informed', 'replied', 'paid', 'closed', 'rejected', 'cancelled'];
 
 export const ROLE_LABEL: Record<Role, string> = {
   admin: 'Administrator',

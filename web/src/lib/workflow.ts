@@ -16,6 +16,9 @@ export function docFromJak(doc: Doc, ref: RefData | undefined) {
 
 // The next steps this person may take on a document. Mirrors doc_actor_ok() in the database,
 // which has the final say; this only decides which buttons to show.
+const STEP_ORDER = ['under_review', 'approved', 'approved_conditional', 'approved_as_noted', 'informed', 'revise_resubmit', 'rejected'];
+const stepRank = (s: string) => { const i = STEP_ORDER.indexOf(s); return i < 0 ? 99 : i; };
+
 export function nextSteps(doc: Doc, ref: RefData, who: Who): Transition[] {
   const kind = docKind(doc, ref);
   if (!kind) return [];
@@ -25,7 +28,7 @@ export function nextSteps(doc: Doc, ref: RefData, who: Who): Transition[] {
     if (t.actor === 'finance') return who.isFinance;
     if (t.actor === 'company') return who.profile.kind === 'external' && doc.company_id === who.profile.company_id;
     return false;
-  });
+  }).sort((a, b) => stepRank(a.to_status) - stepRank(b.to_status));
 }
 
 export function canRevise(doc: Doc, ref: RefData, who: Who) {

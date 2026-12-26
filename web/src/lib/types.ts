@@ -43,6 +43,7 @@ export type Project = {
   status: 'planning' | 'active' | 'on_hold' | 'completed';
   start_date: string | null;
   end_date: string | null;
+  review_days: number;
   created_at: string;
 };
 
@@ -82,7 +83,8 @@ export type Transition = { review_kind: ReviewKind; from_status: string; to_stat
 export type Revisable = { review_kind: ReviewKind; status: string };
 
 export type DocStatus =
-  | 'draft' | 'submitted' | 'under_review' | 'approved' | 'approved_as_noted' | 'revise_resubmit' | 'rejected'
+  | 'draft' | 'submitted' | 'under_review' | 'approved' | 'approved_conditional' | 'approved_as_noted' | 'informed'
+  | 'revise_resubmit' | 'rejected'
   | 'replied' | 'responded' | 'returned' | 'on_hold' | 'paid' | 'closed' | 'superseded' | 'cancelled';
 
 export type Doc = {
@@ -103,7 +105,7 @@ export type Doc = {
   status: DocStatus;
   due_date: string | null;
   reviewer_id: string | null;
-  review_code: 'A' | 'B' | 'C' | 'D' | null;
+  review_code: 'A' | 'AB' | 'B' | 'C' | 'D' | 'E' | null;
   official_reply: string;
   replied_by: string | null;
   replied_at: string | null;

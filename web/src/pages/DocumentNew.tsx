@@ -169,7 +169,7 @@ export function DocumentNew() {
             </Field>
           )}
           {isInternal && (
-            <Field label="Reply due" hint="Optional. A project manager can set or change it later.">
+            <Field label="Reply due" hint={`Optional. If left empty, it is set on submit to the submitted date plus ${project?.review_days ?? 14} days (the project's review period).`}>
               <input id="new-due" type="date" value={f.due_date} onChange={set('due_date')} />
             </Field>
           )}

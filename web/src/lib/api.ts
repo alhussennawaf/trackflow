@@ -47,20 +47,36 @@ export const byId = <T extends { id: string }>(rows: T[] | undefined, id: string
 
 // ------------------------------------------------------------------ documents
 
-export type DocFilter = { page?: 'requests' | 'reports'; projectId?: string; status?: string; type?: string; q?: string; mine?: string };
+export type DocFilter = {
+  page?: 'requests' | 'reports'; projectId?: string; status?: string; type?: string; q?: string; mine?: string;
+  company?: string; trade?: string; code?: string; from?: string; to?: string; basis?: 'submitted' | 'replied';
+};
+
+const OPEN_LIST = ['submitted', 'under_review', 'responded', 'returned', 'on_hold', 'revise_resubmit'];
+const todayRiyadh = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+// a date in Saudi time (UTC+3) as the start of that day in UTC
+const dayStart = (d: string) => new Date(new Date(d + 'T00:00:00Z').getTime() - 3 * 3600_000).toISOString();
+const nextDayStart = (d: string) => new Date(new Date(d + 'T00:00:00Z').getTime() + 21 * 3600_000).toISOString();
 
 export function useDocuments(f: DocFilter, types: DocType[] | undefined) {
   return useQuery({
     queryKey: ['documents', f],
     enabled: !!types,
     queryFn: async () => {
-      let q = supabase.from('documents').select('*').order('updated_at', { ascending: false }).limit(500);
+      let q = supabase.from('documents').select('*').order('updated_at', { ascending: false }).limit(2000);
       if (f.page && types) q = q.in('doc_type', types.filter((t) => t.page === f.page).map((t) => t.code));
       if (f.projectId) q = q.eq('project_id', f.projectId);
       if (f.type) q = q.eq('doc_type', f.type);
-      if (f.status === 'open') q = q.in('status', ['submitted', 'under_review', 'responded', 'returned', 'on_hold', 'revise_resubmit']);
+      if (f.company) q = q.eq('company_id', f.company);
+      if (f.trade) q = q.eq('trade_code', f.trade);
+      if (f.code) q = q.eq('status', f.code);
+      const dateCol = f.basis === 'replied' ? 'replied_at' : 'submitted_at';
+      if (f.from) q = q.gte(dateCol, dayStart(f.from));
+      if (f.to) q = q.lt(dateCol, nextDayStart(f.to));
+      if (f.status === 'open') q = q.in('status', OPEN_LIST);
+      else if (f.status === 'overdue') q = q.in('status', OPEN_LIST).lt('due_date', todayRiyadh());
       else if (f.status === 'drafts') q = q.eq('status', 'draft');
-      else if (f.status === 'done') q = q.in('status', ['approved', 'approved_as_noted', 'replied', 'paid', 'closed', 'rejected', 'cancelled']);
+      else if (f.status === 'done') q = q.in('status', ['approved', 'approved_conditional', 'approved_as_noted', 'informed', 'replied', 'paid', 'closed', 'rejected', 'cancelled']);
       else if (f.status === 'all') { /* everything, including superseded revisions */ }
       else q = q.neq('status', 'superseded');
       if (f.q) q = q.or(`ref.ilike.%${f.q}%,title.ilike.%${f.q}%`);
