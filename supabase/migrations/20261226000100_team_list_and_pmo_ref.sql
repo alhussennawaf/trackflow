@@ -134,7 +134,17 @@ insert into public.staff_roster (email, full_name, employee_no, title, role) val
   ('razin@jadahalkhozama.com',    'Eng. Razin Ahmed',      'JAK-EMP-014', 'Project Engineer',                          'employee'),
   ('alsakran@jadahalkhozama.com', 'Abdullah Alsakran',     'JAK-EMP-016', 'Project Coordinator',                       'employee'),
   ('inzmam@jadahalkhozama.com',   'Eng. Inzamam Masood',   'JAK-EMP-018', 'Project Coordinator & Document Controller', 'employee'),
+  ('it@jadahalkhozama.com',       'Nawaf Alhassen',        'JAK-EMP-019', 'IT',                                        'admin'),
   ('m.hegab@jadahalkhozama.com',  'Eng. Mohamed Hegab',    'JAK-EMP-020', 'Project Management Director',               'employee'),
   ('hazem@jadahalkhozama.com',    'Eng. Hazem Ali',        null,          '',                                          'employee')
 on conflict (email) do update set employee_no = coalesce(public.staff_roster.employee_no, excluded.employee_no),
                                   title = excluded.title;
+
+-- Staff who already signed in get their Team list name, title and employee number too (their role stays as it is).
+update public.profiles p
+   set full_name = r.full_name,
+       title = r.title,
+       employee_no = coalesce(p.employee_no, r.employee_no)
+  from public.staff_roster r
+ where lower(p.email) = r.email and p.kind = 'internal'
+   and (p.full_name is distinct from r.full_name or p.title is distinct from r.title or p.employee_no is null);
