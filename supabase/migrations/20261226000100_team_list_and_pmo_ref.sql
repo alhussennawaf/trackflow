@@ -108,14 +108,14 @@ end $$;
 -- The JAK team (26 Dec 2026). Staff who have already signed in keep their current role.
 insert into public.staff_roster (email, full_name, title, role) values
   ('alnajem@jadahalkhozama.com',  'Eng. Ahmed Alnajem',   'CEO',      'admin'),
-  ('meshkel@jadahalkhozama.com',  'Eng. Meshkel Aziz',    'Engineer', 'employee'),
-  ('m.hegab@jadahalkhozama.com',  'Eng. Mohamed Hegab',   'Engineer', 'employee'),
-  ('hashem@jadahalkhozama.com',   'Eng. Hashim Kamal',    'Engineer', 'employee'),
-  ('hamad@jadahalkhozama.com',    'Eng. Hamad Salaheldin','Engineer', 'employee'),
-  ('hazem@jadahalkhozama.com',    'Eng. Hazem Ali',       'Engineer', 'employee'),
-  ('razin@jadahalkhozama.com',    'Eng. Razin Ahmed',     'Engineer', 'employee'),
-  ('inzmam@jadahalkhozama.com',   'Eng. Inzamam Masood',  'Engineer', 'employee'),
+  ('meshkel@jadahalkhozama.com',  'Eng. Meshkel Aziz',    '',         'employee'),
+  ('m.hegab@jadahalkhozama.com',  'Eng. Mohamed Hegab',   '',         'employee'),
+  ('hashem@jadahalkhozama.com',   'Eng. Hashim Kamal',    '',         'employee'),
+  ('hamad@jadahalkhozama.com',    'Eng. Hamad Salaheldin','',         'employee'),
+  ('hazem@jadahalkhozama.com',    'Eng. Hazem Ali',       '',         'employee'),
+  ('razin@jadahalkhozama.com',    'Eng. Razin Ahmed',     '',         'employee'),
+  ('inzmam@jadahalkhozama.com',   'Eng. Inzamam Masood',  '',         'employee'),
   ('kamran@jadahalkhozama.com',   'Muhammad Kamran',      '',         'employee'),
   ('alsakran@jadahalkhozama.com', 'Abdullah Alsakran',    '',         'employee'),
-  ('alruways@jadahalkhozama.com', 'Eng. Ali Alruways',    'Engineer', 'employee')
+  ('alruways@jadahalkhozama.com', 'Eng. Ali Alruways',    '',         'employee')
 on conflict (email) do nothing;
