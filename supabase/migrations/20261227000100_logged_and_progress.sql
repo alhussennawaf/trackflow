@@ -8,7 +8,7 @@
 alter table public.documents add column if not exists submitted_by_name text not null default '';
 alter table public.documents add column if not exists received_at timestamptz;
 
--- Only JAK staff may fill these in, only on drafts, and the received date can't be in the future.
+-- Only JAK staff may fill these in (contractors can't), and the received date can't be in the future.
 create or replace function public.guard_logged_submittal() returns trigger language plpgsql as $$
 begin
   new.submitted_by_name := left(trim(coalesce(new.submitted_by_name, '')), 120);
