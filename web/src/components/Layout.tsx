@@ -27,6 +27,12 @@ export function Layout({ children }: { children: ReactNode }) {
   const ref = useRefData();
   const company = byId(ref.data?.companies, profile?.company_id);
   const [menu, setMenu] = useState(false);
+  // on a computer the menu can shrink to icons; the choice is kept on this device
+  const [slim, setSlim] = useState(() => localStorage.getItem('ft-menu') === 'slim');
+  const toggleMenu = () => {
+    if (window.matchMedia('(max-width: 820px)').matches) { setMenu((m) => !m); return; }
+    setSlim((s) => { localStorage.setItem('ft-menu', s ? 'full' : 'slim'); return !s; });
+  };
 
   const nav: NavItem[] = isInternal
     ? [
@@ -50,7 +56,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ];
 
   return (
-    <div className={`shell ${isInternal ? 'internal' : 'external'}`}>
+    <div className={`shell ${isInternal ? 'internal' : 'external'}${slim ? ' slim' : ''}`}>
       <aside className={`sidebar${menu ? ' open' : ''}`}>
         <div className="sidebar-brand">
           <img src="/jak-logo-white.png" alt="Jadah Al Khozama" />
@@ -59,7 +65,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="sidebar-version">{isInternal ? 'JAK internal' : company?.name ?? 'Company portal'}</div>
         <nav>
           {nav.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMenu(false)} className={({ isActive }) => (isActive ? 'active' : '')}>
+            <NavLink key={n.to} to={n.to} end={n.end} title={slim ? n.label : undefined} onClick={() => setMenu(false)} className={({ isActive }) => (isActive ? 'active' : '')}>
               {n.icon}
               <span>{n.label}</span>
             </NavLink>
@@ -78,7 +84,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </aside>
       <div className="main">
         <header className="topbar">
-          <button className="icon-btn menu-btn" aria-label="Menu" onClick={() => setMenu((m) => !m)}>
+          <button className="icon-btn menu-btn" aria-label={slim ? 'Show the menu' : 'Hide the menu'} title={slim ? 'Show the menu' : 'Hide the menu'} onClick={toggleMenu}>
             {icon(<path d="M3 6h18M3 12h18M3 18h18" />)}
           </button>
           <div className="topbar-space" />
