@@ -7,7 +7,7 @@ import type { RosterEntry } from '../lib/types';
 import { Field, Loading, Modal, Pill, useToast } from './ui';
 
 const ROLES: RosterEntry['role'][] = ['admin', 'manager', 'employee', 'accountant'];
-const BLANK: RosterEntry = { email: '', full_name: '', title: '', role: 'employee', project_ids: [], created_at: '' };
+const BLANK: RosterEntry = { email: '', full_name: '', title: '', employee_no: null, role: 'employee', project_ids: [], created_at: '' };
 
 // JAK staff added before their first Microsoft sign-in. On that sign-in they get the name, title, role and projects listed here.
 export function TeamList({ canEdit }: { canEdit: boolean }) {
@@ -35,12 +35,13 @@ export function TeamList({ canEdit }: { canEdit: boolean }) {
       </p>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Name</th><th>Title</th><th>Email</th><th>Role</th><th>Projects</th><th>Signed in</th>{canEdit && <th />}</tr></thead>
+          <thead><tr><th>No.</th><th>Name</th><th>Title</th><th>Email</th><th>Role</th><th>Projects</th><th>Signed in</th>{canEdit && <th />}</tr></thead>
           <tbody>
             {list.data.map((r) => {
               const p = signedIn(r.email);
               return (
                 <tr key={r.email}>
+                  <td className="mono nowrap">{r.employee_no ?? '—'}</td>
                   <td>{canEdit && !p ? <button className="link strong" onClick={() => setEdit({ row: r, isNew: false })}>{r.full_name}</button> : r.full_name}</td>
                   <td>{r.title || '—'}</td>
                   <td>{r.email}</td>
@@ -71,7 +72,8 @@ function RosterForm({ row, isNew, onClose }: { row: RosterEntry; isNew: boolean;
   const toast = useToast();
   const [f, setF] = useState(row);
   const save = useAction(async (r: RosterEntry) => {
-    const v = { full_name: r.full_name.trim(), title: r.title.trim(), role: r.role, project_ids: r.project_ids };
+    const no = r.employee_no?.trim().toUpperCase() || null;
+    const v = { full_name: r.full_name.trim(), title: r.title.trim(), role: r.role, project_ids: r.project_ids, ...(row.employee_no ? {} : { employee_no: no }) };
     if (isNew) must(await supabase.from('staff_roster').insert({ email: r.email.trim().toLowerCase(), ...v }));
     else must(await supabase.from('staff_roster').update(v).eq('email', r.email));
   }, [['roster']]);
@@ -86,6 +88,9 @@ function RosterForm({ row, isNew, onClose }: { row: RosterEntry; isNew: boolean;
       <form id="roster-form" onSubmit={submit}>
         <div className="grid2">
           <Field label="Full name"><input id="roster-name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
+          <Field label="Employee no." hint={row.employee_no ? 'Permanent, cannot be changed.' : 'e.g. JAK-EMP-021. Permanent once saved.'}>
+            <input id="roster-no" value={f.employee_no ?? ''} disabled={!!row.employee_no} onChange={(e) => setF({ ...f, employee_no: e.target.value })} />
+          </Field>
           <Field label="Title"><input id="roster-title" placeholder="e.g. Engineer" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
           <Field label="Work email" hint="Their Microsoft 365 sign-in, e.g. name@jadahalkhozama.com">
             <input id="roster-email" type="email" value={f.email} disabled={!isNew} onChange={(e) => setF({ ...f, email: e.target.value })} />

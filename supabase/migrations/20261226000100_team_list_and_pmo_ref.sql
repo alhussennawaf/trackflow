@@ -41,6 +41,7 @@ create table if not exists public.staff_roster (
   full_name text not null check (trim(full_name) <> ''),
   title text not null default '',
   role text not null default 'employee' check (role in ('admin', 'manager', 'employee', 'accountant')),
+  employee_no text unique check (employee_no ~ '^JAK-EMP-[0-9]{3}$'),
   project_ids uuid[] not null default '{}',
   added_by uuid references public.profiles(id),
   created_at timestamptz not null default now()
@@ -50,6 +51,22 @@ drop policy if exists "managers read" on public.staff_roster;
 create policy "managers read" on public.staff_roster for select to authenticated using (public.is_manager());
 drop policy if exists "admins write" on public.staff_roster;
 create policy "admins write" on public.staff_roster for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+-- Employee numbers (JAK-EMP-001 ...) are permanent: once set they can never be changed or given to someone else.
+alter table public.staff_roster add column if not exists employee_no text unique check (employee_no ~ '^JAK-EMP-[0-9]{3}$');
+alter table public.profiles add column if not exists employee_no text unique check (employee_no ~ '^JAK-EMP-[0-9]{3}$');
+
+create or replace function public.keep_employee_no() returns trigger language plpgsql as $$
+begin
+  if old.employee_no is not null and new.employee_no is distinct from old.employee_no then
+    raise exception 'Employee number % is permanent and cannot be changed', old.employee_no using errcode = '42501';
+  end if;
+  return new;
+end $$;
+drop trigger if exists roster_keep_employee_no on public.staff_roster;
+create trigger roster_keep_employee_no before update on public.staff_roster for each row execute function public.keep_employee_no();
+drop trigger if exists profiles_keep_employee_no on public.profiles;
+create trigger profiles_keep_employee_no before update on public.profiles for each row execute function public.keep_employee_no();
 
 -- First sign-in: staff on the Team list get their listed name, title, role and projects.
 create or replace function public.handle_new_user() returns trigger
@@ -77,8 +94,8 @@ begin
   if split_part(em, '@', 2) = s.staff_email_domain and provider = 'azure' then
     select * into rs from public.staff_roster where email = em;
     if found then
-      insert into public.profiles (id, kind, company_id, role, full_name, email, title)
-      values (new.id, 'internal', jak, rs.role, rs.full_name, em, rs.title);
+      insert into public.profiles (id, kind, company_id, role, full_name, email, title, employee_no)
+      values (new.id, 'internal', jak, rs.role, rs.full_name, em, rs.title, rs.employee_no);
       insert into public.project_members (project_id, profile_id, added_by)
       select pid, new.id, rs.added_by from unnest(rs.project_ids) pid
        where exists (select 1 from public.projects p where p.id = pid)
@@ -105,17 +122,19 @@ begin
     using errcode = '42501';
 end $$;
 
--- The JAK team (26 Dec 2026). Staff who have already signed in keep their current role.
-insert into public.staff_roster (email, full_name, title, role) values
-  ('alnajem@jadahalkhozama.com',  'Eng. Ahmed Alnajem',   'CEO',      'admin'),
-  ('meshkel@jadahalkhozama.com',  'Eng. Meshkel Aziz',    '',         'employee'),
-  ('m.hegab@jadahalkhozama.com',  'Eng. Mohamed Hegab',   '',         'employee'),
-  ('hashem@jadahalkhozama.com',   'Eng. Hashim Kamal',    '',         'employee'),
-  ('hamad@jadahalkhozama.com',    'Eng. Hamad Salaheldin','',         'employee'),
-  ('hazem@jadahalkhozama.com',    'Eng. Hazem Ali',       '',         'employee'),
-  ('razin@jadahalkhozama.com',    'Eng. Razin Ahmed',     '',         'employee'),
-  ('inzmam@jadahalkhozama.com',   'Eng. Inzamam Masood',  '',         'employee'),
-  ('kamran@jadahalkhozama.com',   'Muhammad Kamran',      '',         'employee'),
-  ('alsakran@jadahalkhozama.com', 'Abdullah Alsakran',    '',         'employee'),
-  ('alruways@jadahalkhozama.com', 'Eng. Ali Alruways',    '',         'employee')
-on conflict (email) do nothing;
+-- The JAK team (26 Dec 2026), with their permanent employee numbers and titles.
+-- Staff who have already signed in keep their current role.
+insert into public.staff_roster (email, full_name, employee_no, title, role) values
+  ('alnajem@jadahalkhozama.com',  'Eng. Ahmed Alnajem',    'JAK-EMP-001', 'CEO',                                       'admin'),
+  ('alruways@jadahalkhozama.com', 'Eng. Ali Alruways',     'JAK-EMP-002', 'Procurement Manager',                       'employee'),
+  ('kamran@jadahalkhozama.com',   'Muhammad Kamran',       'JAK-EMP-005', 'Project Secretary',                         'employee'),
+  ('meshkel@jadahalkhozama.com',  'Eng. Meshkel Aziz',     'JAK-EMP-006', 'Civil Engineer',                            'employee'),
+  ('hamad@jadahalkhozama.com',    'Eng. Hamad Salaheldin', 'JAK-EMP-007', 'Project Manager',                           'employee'),
+  ('hashem@jadahalkhozama.com',   'Eng. Hashim Kamal',     'JAK-EMP-009', 'Architect',                                 'employee'),
+  ('razin@jadahalkhozama.com',    'Eng. Razin Ahmed',      'JAK-EMP-014', 'Project Engineer',                          'employee'),
+  ('alsakran@jadahalkhozama.com', 'Abdullah Alsakran',     'JAK-EMP-016', 'Project Coordinator',                       'employee'),
+  ('inzmam@jadahalkhozama.com',   'Eng. Inzamam Masood',   'JAK-EMP-018', 'Project Coordinator & Document Controller', 'employee'),
+  ('m.hegab@jadahalkhozama.com',  'Eng. Mohamed Hegab',    'JAK-EMP-020', 'Project Management Director',               'employee'),
+  ('hazem@jadahalkhozama.com',    'Eng. Hazem Ali',        null,          '',                                          'employee')
+on conflict (email) do update set employee_no = coalesce(public.staff_roster.employee_no, excluded.employee_no),
+                                  title = excluded.title;

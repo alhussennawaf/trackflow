@@ -149,6 +149,7 @@ export type RosterEntry = {
   email: string;
   full_name: string;
   title: string;
+  employee_no: string | null;
   role: Exclude<Role, 'external'>;
   project_ids: string[];
   created_at: string;
