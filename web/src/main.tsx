@@ -15,6 +15,7 @@ import { Home } from './pages/Home';
 import { Risks } from './pages/Risks';
 import { SignIn } from './pages/SignIn';
 import { Tasks } from './pages/Tasks';
+import { Control } from './pages/Control';
 import './styles.css';
 
 const queryClient = new QueryClient({
@@ -37,6 +38,7 @@ function App() {
         <Route path="/contractors/:id" element={isInternal ? <ContractorDetailPage /> : <Navigate to="/contractors" replace />} />
         <Route path="/files" element={<FilesPage />} />
         <Route path="/tasks" element={<Tasks />} />
+        <Route path="/control" element={isInternal ? <Control /> : <Navigate to="/" replace />} />
         <Route path="/risks" element={isInternal ? <Risks /> : <Navigate to="/" replace />} />
         <Route path="/admin" element={isInternal ? <Admin /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

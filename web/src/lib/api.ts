@@ -85,6 +85,22 @@ export function useDocuments(f: DocFilter, types: DocType[] | undefined) {
   });
 }
 
+// Everything submitted (every revision), for the Document control board, history and reports.
+// JAK's internal progress reports are left out: they have their own page.
+export function useControlDocs(projectId: string, types: DocType[] | undefined) {
+  return useQuery({
+    queryKey: ['documents', 'control', projectId],
+    enabled: !!types,
+    queryFn: async () => {
+      const codes = (types ?? []).filter((t) => !t.internal_only).map((t) => t.code);
+      let q = supabase.from('documents').select('*').neq('status', 'draft').in('doc_type', codes)
+        .order('submitted_at', { ascending: false }).limit(5000);
+      if (projectId) q = q.eq('project_id', projectId);
+      return must(await q) as Doc[];
+    },
+  });
+}
+
 // ------------------------------------------------------------------ progress-report policy (JAK staff)
 
 export type ReportState = 'late' | 'due_today' | 'done' | 'ok';
