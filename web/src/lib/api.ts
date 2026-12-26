@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorText, must, supabase } from './supabase';
 import type {
-  Comment, Company, Doc, DocType, FileRow, Invitation, Level, Member, Notice, OrgSettings, Profile, Project, Revisable, Risk,
+  Comment, Company, Doc, DocType, FileRow, Invitation, Level, Member, Milestone, Notice, ProgressRow, OrgSettings, Profile, Project, Revisable, Risk,
   SubTrade, Task, Trade, Transition,
 } from './types';
 
@@ -97,6 +97,24 @@ export function useControlDocs(projectId: string, types: DocType[] | undefined) 
         .order('submitted_at', { ascending: false }).limit(5000);
       if (projectId) q = q.eq('project_id', projectId);
       return must(await q) as Doc[];
+    },
+  });
+}
+
+// A project's timeline (milestones) and planned vs actual progress updates.
+export function useProjectPlan(projectId: string | undefined) {
+  return useQuery({
+    queryKey: ['project-plan', projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const [milestones, progress] = await Promise.all([
+        supabase.from('project_milestones').select('*').eq('project_id', projectId!).order('sort').order('planned_start').then(must),
+        supabase.from('project_progress').select('*').eq('project_id', projectId!).order('as_of').then(must),
+      ]);
+      return {
+        milestones: milestones as Milestone[],
+        progress: (progress as ProgressRow[]).map((p) => ({ ...p, planned_pct: Number(p.planned_pct), actual_pct: Number(p.actual_pct) })),
+      };
     },
   });
 }

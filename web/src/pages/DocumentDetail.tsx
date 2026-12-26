@@ -162,7 +162,9 @@ export function DocumentDetail() {
               <KV k="Trade">{d.trade_code ? `${d.trade_code}-${d.sub_trade_code} · ${r.subTrades.find((s) => s.trade_code === d.trade_code && s.code === d.sub_trade_code)?.name ?? ''}` : '—'}</KV>
               <KV k="Level / area">{d.level_code ?? '—'}</KV>
               <KV k="Revision">{d.revision}</KV>
-              <KV k="Raised by">{author?.full_name || author?.email || '—'}</KV>
+              {d.submitted_by_name
+                ? <><KV k="Submitted by">{d.submitted_by_name} <span className="muted">({company?.code})</span></KV><KV k="Logged by">{author?.full_name || author?.email || '—'} <span className="muted">(JAK)</span></KV></>
+                : <KV k="Raised by">{author?.full_name || author?.email || '—'}</KV>}
               <KV k="Submitted">{fmtDateTime(d.submitted_at)}</KV>
               <KV k="Reply due"><span className={isOverdue(d.due_date, d.status) ? 'overdue' : ''}>{fmtDate(d.due_date)}</span></KV>
               <KV k="JAK reviewer">

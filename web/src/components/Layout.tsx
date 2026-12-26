@@ -15,6 +15,7 @@ const I = {
   files: <path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
   tasks: <><path d="m4 6 2 2 3-3M4 13l2 2 3-3M4 20l2 2 3-3" /><path d="M12 7h8M12 14h8M12 21h8" /></>,
   risk: <><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h0" /></>,
+  proj: <><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6" /></>,
   ctl: <><path d="M3 4h5v6H3zM16 4h5v6h-5zM9.5 14h5v6h-5zM8 7h8M18.5 10v7h-4M5.5 10v7h4" /></>,
   admin: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 3.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z" /></>,
 };
@@ -37,6 +38,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const nav: NavItem[] = isInternal
     ? [
         { to: '/', label: 'Home', icon: icon(I.home), end: true },
+        { to: '/projects', label: 'Projects', icon: icon(I.proj) },
         { to: '/requests', label: 'Requests', icon: icon(I.req) },
         { to: '/reports', label: 'Reports', icon: icon(I.rep) },
         { to: '/control', label: 'Document control', icon: icon(I.ctl) },

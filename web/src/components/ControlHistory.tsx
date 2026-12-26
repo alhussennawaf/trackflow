@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { RefData } from '../lib/api';
 import {
-  addDays, approvalRate, approved, BUCKETS, countBuckets, inRange, isReplied, periodLabel, periodOf, periodsBetween, periodShort,
+  addDays, approvalRate, approved, avgResponse, fmtDays, uniqueDocs, BUCKETS, countBuckets, inRange, isReplied, periodLabel, periodOf, periodsBetween, periodShort,
   returned, riyadhDay, todayDay, type Grain,
 } from '../lib/control';
 import type { Doc } from '../lib/types';
@@ -79,11 +79,13 @@ export function ControlHistory({ docs }: { docs: Doc[]; ref: RefData }) {
       <p className="muted small">Counts use the date submitted and include every revision. From and To override the quick period.</p>
 
       <div className="kpis">
-        <Kpi label="Submitted" value={inside.length} />
+        <Kpi label="Submitted" value={inside.length} note="including revisions" />
+        <Kpi label="Unique documents" value={uniqueDocs(inside)} note="different numbers" />
         <Kpi label="Replied, of these" value={replied} />
         <Kpi label="Approved A, AB, B" value={approved(c)} />
         <Kpi label="Resubmit or rejected" value={returned(c)} />
-        <Kpi label="Approval rate" value={rate === null ? '—' : `${rate}%`} />
+        <Kpi label="Approval rate" value={rate === null ? '—' : `${rate}%`} note="A, AB, B of A to D" />
+        <Kpi label="Avg. response" value={fmtDays(avgResponse(inside))} note="submitted to replied" />
       </div>
 
       <div className="chart-grid">

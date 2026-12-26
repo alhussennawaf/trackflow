@@ -473,3 +473,50 @@ a.bar-row:hover { background: var(--surface-2); text-decoration: none; }
 .lane, .lane-cards, .board-card { min-width: 0; }
 .lane-cards { overflow-x: hidden; padding-right: 2px; }
 .board-card strong, .board-card .mono { overflow-wrap: anywhere; }
+
+/* Projects and project dashboard (pages/Projects.tsx) */
+.project-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.project-card { color: var(--fg); text-decoration: none; gap: 6px; }
+.project-card:hover { border-color: var(--accent); }
+.project-card-stats { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.85rem; color: var(--muted); }
+.project-card-stats b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.time-used { display: grid; grid-template-columns: auto minmax(120px, 1fr) auto; gap: 12px; align-items: center; font-size: 0.88rem; color: var(--muted); margin: 4px 0 8px; }
+.time-used b { color: var(--fg); }
+.kpi-bad .kpi-value { color: var(--bad); }
+.kpi-good .kpi-value { color: var(--good); }
+.on-behalf { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 12px 14px; }
+.on-behalf .grid2 { margin-top: 6px; }
+/* planned vs actual lines */
+.key.progress-planned { background: var(--muted); }
+.key.progress-actual { background: var(--accent); }
+.progress-line { fill: none; stroke-width: 2; }
+.progress-line.planned { stroke: var(--muted); stroke-dasharray: 5 4; }
+.progress-line.actual { stroke: var(--accent); }
+.progress-dot { stroke: var(--surface); stroke-width: 2; }
+.progress-dot.planned { fill: var(--muted); }
+.progress-dot.actual { fill: var(--accent); }
+.progress-cross { stroke: var(--line-strong); stroke-width: 1; }
+/* timeline (components/ProjectTimeline.tsx) */
+.gantt { display: grid; gap: 4px; }
+.gantt-row { display: grid; grid-template-columns: minmax(140px, 24%) 1fr; gap: 10px; align-items: center; min-height: 30px; }
+.gantt-head { min-height: 22px; font-size: 0.78rem; color: var(--muted); }
+.gantt-name { display: grid; font-size: 0.88rem; line-height: 1.25; }
+.gantt-name .link { text-align: start; }
+.gantt-track { position: relative; height: 26px; border-radius: 6px; background: color-mix(in srgb, var(--line) 35%, transparent); }
+.gantt-head .gantt-track { background: none; height: 18px; }
+.gantt-tick { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.gantt-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.gantt-bar { position: absolute; border-radius: 4px; }
+.gantt-bar.planned { top: 3px; height: 8px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.gantt-bar.actual { top: 13px; height: 10px; background: color-mix(in srgb, var(--accent) 35%, transparent); overflow: hidden; }
+.gantt-bar.actual.late { background: color-mix(in srgb, var(--bad) 35%, transparent); }
+.gantt-fill { display: block; height: 100%; background: var(--accent); }
+.gantt-bar.late .gantt-fill { background: var(--bad); }
+.gantt-today { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--bad); }
+.gantt-legend { margin-top: 6px; }
+.gantt-key.planned { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.gantt-key.actual { background: var(--accent); }
+.gantt-key.today { background: var(--bad); width: 3px; }
+@media (max-width: 820px) { .time-used { grid-template-columns: 1fr; } .gantt-row { grid-template-columns: 110px 1fr; } }
+.time-used .bar-track { display: block; height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.time-used .bar-fill { display: block; height: 100%; background: var(--accent); }

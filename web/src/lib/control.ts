@@ -106,3 +106,17 @@ export function periodShort(grain: Grain, p: { from: string }) {
   if (grain === 'year') return String(f.getUTCFullYear());
   return o({ day: 'numeric', month: 'short' });
 }
+
+// Average days from submitted to replied, for documents that have a reply (one decimal), or null.
+export function avgResponse(docs: Doc[]): number | null {
+  const spans = docs
+    .map((d) => ({ s: d.submitted_at, r: d.replied_at ?? d.responded_at }))
+    .filter((x) => x.s && x.r)
+    .map((x) => (new Date(x.r!).getTime() - new Date(x.s!).getTime()) / 86_400_000)
+    .filter((n) => n >= 0);
+  return spans.length ? Math.round((spans.reduce((a, b) => a + b, 0) / spans.length) * 10) / 10 : null;
+}
+export const fmtDays = (n: number | null) => (n === null ? '—' : `${n} d`);
+
+// Different document numbers (all revisions of one number count once).
+export const uniqueDocs = (docs: Doc[]) => new Set(docs.map((d) => d.root_id ?? d.id)).size;

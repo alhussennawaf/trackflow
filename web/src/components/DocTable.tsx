@@ -27,7 +27,7 @@ export function registerRow(ref: RefData, d: Doc, i: number) {
     status: STATUS[d.status]?.label ?? d.status,
     trade: d.trade_code ?? '',
     type: `${d.doc_type} · ${docTypeName(ref, d.doc_type)}`,
-    by: personName(ref, d.created_by),
+    by: d.submitted_by_name || personName(ref, d.created_by),
     reviewer: personName(ref, d.reviewer_id),
     submitted: d.submitted_at,
     replied: reply,

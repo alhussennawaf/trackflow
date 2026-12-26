@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { SearchSelect } from '../components/SearchSelect';
@@ -29,6 +30,8 @@ export function DocumentNew() {
     due_date: '',
     amount: '',
     send_to_company: false, // for types JAK may also send: JAK sends it to the chosen company
+    submitted_by_name: '', // JAK logging it for the contractor: who at the contractor sent it
+    received_at: '', // and when JAK received it (local Saudi date and time)
   });
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState<'' | 'draft' | 'submit'>('');
@@ -50,6 +53,18 @@ export function DocumentNew() {
   const sentByJak = twoWay && f.send_to_company;
   // a document JAK sends must go to an outside company
   const companies = ref.data?.companies.filter((c) => c.active && !(sentByJak && c.kind === 'internal')) ?? [];
+  // JAK staff log a contractor's document for them (it came by email or on paper)
+  const onBehalf = isInternal && type?.raised_by === 'company' && !type.internal_only && !sentByJak && !!company && company.kind !== 'internal';
+  const knownNames = useQuery({
+    queryKey: ['submitted-by-names', f.company_id],
+    enabled: onBehalf,
+    staleTime: 300_000,
+    queryFn: async () => {
+      const rows = must(await supabase.from('documents').select('submitted_by_name').eq('company_id', f.company_id).neq('submitted_by_name', '').limit(1000)) as { submitted_by_name: string }[];
+      return [...new Set(rows.map((r) => r.submitted_by_name))].sort();
+    },
+  });
+  const nowLocal = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 16);
   const preview = [org.data?.company_code || 'JAK', project?.code, f.doc_type, company?.code, f.trade_code, f.sub_trade_code, f.level_code].map((p) => p || '…').join('-') + '-###-0';
 
   if (ref.isLoading || !ref.data) return <Loading />;
@@ -76,6 +91,8 @@ export function DocumentNew() {
             due_date: f.due_date || null,
             amount: f.amount ? Number(f.amount) : null,
             issued_by_jak: sentByJak,
+            submitted_by_name: onBehalf ? f.submitted_by_name.trim() : '',
+            received_at: onBehalf && f.received_at ? new Date(f.received_at + ':00+03:00').toISOString() : null,
           })
           .select()
           .single(),
@@ -154,6 +171,22 @@ export function DocumentNew() {
               options={subTrades.map((s) => ({ value: s.code, label: `${s.trade_code}-${s.code} · ${s.name}` }))} />
           </Field>
         </div>
+
+        {onBehalf && (
+          <fieldset className="checks on-behalf">
+            <legend>Logged for {company?.name}</legend>
+            <p className="muted small">Use this when the contractor sent it by email or on paper. Leave the date empty if it arrived today.</p>
+            <div className="grid2">
+              <Field label="Submitted by (at the contractor)">
+                <input id="new-submitted-by" list="submitted-by-names" value={f.submitted_by_name} onChange={set('submitted_by_name')} maxLength={120} placeholder="e.g. Eng. Mohamed Ashraf" />
+                <datalist id="submitted-by-names">{knownNames.data?.map((n) => <option key={n} value={n} />)}</datalist>
+              </Field>
+              <Field label="Date received" hint="Saudi time. Counts as the submitted date; the reply date counts from it.">
+                <input id="new-received" type="datetime-local" max={nowLocal} value={f.received_at} onChange={set('received_at')} />
+              </Field>
+            </div>
+          </fieldset>
+        )}
 
         <Field label="Title" wide>
           <input id="new-title" required value={f.title} onChange={set('title')} placeholder="e.g. Excavation method and equipment" maxLength={200} />

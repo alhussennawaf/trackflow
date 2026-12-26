@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { byId, type RefData } from '../lib/api';
 import {
-  approvalRate, approved, BUCKETS, countBuckets, inRange, isReplied, nextPeriod, periodLabel, periodOf, previousPeriod,
+  approvalRate, approved, avgResponse, fmtDays, periodShort, uniqueDocs, BUCKETS, countBuckets, inRange, isReplied, nextPeriod, periodLabel, periodOf, previousPeriod,
   returned, riyadhDay, todayDay, type Bucket, type Grain,
 } from '../lib/control';
 import { fmtDate, OPEN_STATUSES, STATUS } from '../lib/labels';
 import { daysBetween } from '../lib/period';
 import type { Doc } from '../lib/types';
 import { docTypeName } from '../lib/workflow';
-import { Kpi, StatusBars } from './ControlHistory';
+import { Kpi, PeriodBars, StatusBars } from './ControlHistory';
 import { Pill } from './ui';
 
 const GRAINS: [Grain, string][] = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['year', 'Annual']];
@@ -26,8 +26,12 @@ export function ControlReport({ docs, ref, projectId, companyId }: { docs: Doc[]
     const sub = (x: { from: string; to: string }) => docs.filter((d) => inRange(riyadhDay(d.submitted_at), x));
     const now = sub(p), before = sub(prev);
     const open = docs.filter((d) => OPEN_STATUSES.includes(d.status)).sort((a, b) => (a.submitted_at ?? '').localeCompare(b.submitted_at ?? ''));
-    return { now, before, c: countBuckets(now), cb: countBuckets(before), open };
-  }, [docs, p.from, p.to, prev.from, prev.to]);
+    // the last 8 periods, ending with this one
+    const last: { from: string; to: string }[] = [p];
+    while (last.length < 8) last.unshift(previousPeriod(grain, last[0]));
+    const trend = last.map((x) => { const l = sub(x); return { label: periodLabel(grain, x), short: periodShort(grain, x), a: l.length, b: l.filter(isReplied).length }; });
+    return { now, before, c: countBuckets(now), cb: countBuckets(before), open, trend };
+  }, [docs, grain, p.from, p.to, prev.from, prev.to]);
 
   const project = byId(ref.projects, projectId);
   const company = byId(ref.companies, companyId);
@@ -56,12 +60,19 @@ export function ControlReport({ docs, ref, projectId, companyId }: { docs: Doc[]
 
       <div className="kpis">
         <Kpi label="Submitted" value={r.now.length} note={`previous ${r.before.length}`} />
+        <Kpi label="Unique documents" value={uniqueDocs(r.now)} note={`previous ${uniqueDocs(r.before)}`} />
         <Kpi label="Replied, of these" value={r.now.filter(isReplied).length} note={`previous ${r.before.filter(isReplied).length}`} />
         <Kpi label="Approved A, AB, B" value={approved(r.c)} note={`previous ${approved(r.cb)}`} />
         <Kpi label="Resubmit or rejected" value={returned(r.c)} note={`previous ${returned(r.cb)}`} />
         <Kpi label="Approval rate" value={rate === null ? '—' : `${rate}%`} note={`previous ${rateB === null ? '—' : `${rateB}%`}`} />
+        <Kpi label="Avg. response" value={fmtDays(avgResponse(r.now))} note={`previous ${fmtDays(avgResponse(r.before))}`} />
         <Kpi label="Awaiting reply today" value={r.open.length} />
       </div>
+
+      <section className="card">
+        <h2 className="card-title">Last 8 periods</h2>
+        <PeriodBars rows={r.trend} />
+      </section>
 
       {r.now.length > 0 && (
         <>

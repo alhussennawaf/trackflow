@@ -117,6 +117,8 @@ export type Doc = {
   responded_by: string | null;
   responded_at: string | null;
   submitted_at: string | null;
+  submitted_by_name: string; // the contractor's person, when JAK logs it on their behalf
+  received_at: string | null; // when JAK received it, if logged later
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -188,3 +190,26 @@ export type Risk = {
 };
 
 export type Notice = { id: string; user_id: string; title: string; body: string; link: string; read: boolean; created_at: string };
+
+export type Milestone = {
+  id: string;
+  project_id: string;
+  name: string;
+  planned_start: string;
+  planned_end: string;
+  actual_start: string | null;
+  actual_end: string | null;
+  progress: number;
+  sort: number;
+};
+
+export type ProgressRow = {
+  id: string;
+  project_id: string;
+  as_of: string;
+  planned_pct: number;
+  actual_pct: number;
+  note: string;
+  created_by: string | null;
+  created_at: string;
+};
