@@ -6,7 +6,7 @@ import { errorText, must, supabase } from '../lib/supabase';
 import type { ProgressRow } from '../lib/types';
 import { Field, Modal, useToast } from './ui';
 
-const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
+const pct = (n: number) => `${Math.round(n * 100) / 100}%`;
 
 // Planned vs actual progress (%): the latest figures, a two-line chart over time, and the list of updates.
 // Managers add an update (date, planned %, actual %, note) whenever they review the programme.
@@ -142,8 +142,8 @@ function ProgressForm({ projectId, row, last, onClose }: { projectId: string; ro
         <div className="grid2">
           <Field label="As of"><input id="pg-date" type="date" value={f.as_of} onChange={(e) => setF({ ...f, as_of: e.target.value })} /></Field>
           <span />
-          <Field label="Planned (%)" hint="From the baseline programme for this date."><input id="pg-planned" type="number" min={0} max={100} step="0.1" value={f.planned_pct} onChange={(e) => setF({ ...f, planned_pct: e.target.value })} /></Field>
-          <Field label="Actual (%)" hint="Work actually done."><input id="pg-actual" type="number" min={0} max={100} step="0.1" value={f.actual_pct} onChange={(e) => setF({ ...f, actual_pct: e.target.value })} /></Field>
+          <Field label="Planned (%)" hint="From the baseline programme for this date."><input id="pg-planned" type="number" min={0} max={100} step="0.01" value={f.planned_pct} onChange={(e) => setF({ ...f, planned_pct: e.target.value })} /></Field>
+          <Field label="Actual (%)" hint="Work actually done."><input id="pg-actual" type="number" min={0} max={100} step="0.01" value={f.actual_pct} onChange={(e) => setF({ ...f, actual_pct: e.target.value })} /></Field>
         </div>
         <Field label="Note" wide><textarea id="pg-note" rows={3} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="e.g. Slab B1 poured; delay in rebar delivery" /></Field>
       </form>
