@@ -148,3 +148,6 @@ update public.profiles p
   from public.staff_roster r
  where lower(p.email) = r.email and p.kind = 'internal'
    and (p.full_name is distinct from r.full_name or p.title is distinct from r.title or p.employee_no is null);
+
+-- tables made after the first setup need their own grant (row rules above still decide who sees what)
+grant select, insert, update, delete on public.staff_roster to authenticated;

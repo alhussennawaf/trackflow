@@ -95,3 +95,6 @@ create policy "staff read" on public.project_progress for select to authenticate
 drop policy if exists "managers write" on public.project_progress;
 create policy "managers write" on public.project_progress for all to authenticated
   using (public.is_manager() and public.can_see_project(project_id)) with check (public.is_manager() and public.can_see_project(project_id));
+
+-- tables made after the first setup need their own grant (row rules above still decide who sees what)
+grant select, insert, update, delete on public.project_milestones, public.project_progress to authenticated;
